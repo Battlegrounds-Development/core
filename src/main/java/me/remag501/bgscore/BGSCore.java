@@ -12,13 +12,28 @@ public class BGSCore extends JavaPlugin {
     public void onEnable() {
         instance = this;
 
-        // Initialize the Heartbeat
+        // Initialize and start the engine
         this.heartbeatService = new HeartbeatService();
         this.heartbeatService.runTaskTimer(this, 1L, 1L);
 
-        getLogger().info("BGS Core Engine is now beating.");
+        getLogger().info("=================================");
+        getLogger().info("   BGS Core Engine: ONLINE       ");
+        getLogger().info("   Heartbeat: 20 ticks/sec       ");
+        getLogger().info("=================================");
     }
 
+    @Override
+    public void onDisable() {
+        // Safe cleanup: Clear all tasks on shutdown
+        if (heartbeatService != null) {
+            heartbeatService.getActiveTasks().clear();
+        }
+        getLogger().info("BGS Core Engine: SHUTDOWN");
+    }
+
+    /**
+     * The gateway for other plugins to access the engine.
+     */
     public static BGSCore getInstance() {
         return instance;
     }
