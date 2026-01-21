@@ -1,0 +1,4 @@
+name: BGSCore
+version: '1.0-SNAPSHOT'
+main: me.Remag501.bgscore.BGSCore
+api-version: '1.19'
