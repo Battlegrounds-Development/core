@@ -1,24 +1,38 @@
 package me.remag501.bgscore.api;
 
-import me.remag501.bgscore.BGSCore;
+import me.remag501.bgscore.heartbeat.HeartbeatService;
+import org.bukkit.Bukkit;
+
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 /**
- * Utility class to bridge external plugins to the BGS Core Heartbeat.
+ * Service class to bridge external plugins to the BGS Core Heartbeat.
+ * Access this via BGSCore#getTaskHelper().
  */
 public class TaskHelper {
 
-    /**
-     * The Master Subscribe method.
-     * All other overloads call this to ensure uniqueness.
-     */
-    public static void subscribe(UUID ownerId, String category, int interval, Predicate<Integer> logic) {
-        // Generate a sub-id to prevent key collisions for the same owner/category
-        String uniqueTaskName = category + "-" + UUID.randomUUID().toString().substring(0, 4);
+    private final HeartbeatService heartbeat;
 
-        BGSCore.getInstance().getHeartbeat().addTask(new KeyedTickable() {
+    /**
+     * Constructor used for Dependency Injection.
+     * @param heartbeat The engine service this helper will feed tasks into.
+     */
+    public TaskHelper(HeartbeatService heartbeat) {
+        this.heartbeat = heartbeat;
+    }
+
+    /**
+     * The Master Method.
+     * @param delay How many ticks to wait before starting.
+     * @param interval Ticks between each execution.
+     */
+    public void subscribe(UUID ownerId, String category, int delay, int interval, Predicate<Integer> logic) {
+        String uniqueTaskName = category + "-" + UUID.randomUUID().toString().substring(0, 4);
+        long startTick = Bukkit.getCurrentTick() + delay;
+
+        this.heartbeat.addTask(new KeyedTickable() {
             private int elapsed = 0;
 
             @Override
@@ -29,7 +43,12 @@ public class TaskHelper {
 
             @Override
             public boolean tick() {
-                // If it's an interval tick (e.g. tick 0, 20, 40)
+                // If the server hasn't reached our start time yet, just wait
+                if (Bukkit.getCurrentTick() < startTick) {
+                    return false;
+                }
+
+                // Logic for the interval
                 if (elapsed % interval == 0) {
                     boolean shouldStop = logic.test(elapsed);
                     elapsed++;
@@ -42,43 +61,32 @@ public class TaskHelper {
         });
     }
 
-    /* --- Overloads for ease of use --- */
+    /* --- Common Overloads --- */
 
-    /**
-     * Interval subscription with a kill-switch (Predicate).
-     * Uses a "general" category.
-     */
-    public static void subscribe(UUID id, int interval, Predicate<Integer> logic) {
-        subscribe(id, "general", interval, logic);
+    public void subscribe(UUID id, int delay, int interval, Predicate<Integer> logic) {
+        subscribe(id, "general", delay, interval, logic);
+    }
+
+    public void subscribe(UUID id, int interval, Predicate<Integer> logic) {
+        subscribe(id, 0, interval, logic);
+    }
+
+    public void subscribe(UUID id, Predicate<Integer> logic) {
+        subscribe(id, "general", 0, 1, logic);
     }
 
     /**
-     * Interval subscription that runs indefinitely (Consumer).
-     * Uses a "general" category.
+     * Runs once after a delay.
      */
-    public static void subscribe(UUID id, int interval, Consumer<Integer> logic) {
-        subscribe(id, "general", interval, (elapsed) -> {
-            logic.accept(elapsed);
-            return false; // Never stops on its own
-        });
+    public void delay(int delayTicks, Runnable logic) {
+        this.heartbeat.getRegistry().scheduleDelayed(delayTicks, logic);
     }
 
     /**
-     * Standard 1-tick frequency subscription.
+     * INTERNAL USE ONLY: Bypasses the helper logic to add a raw KeyedTickable.
+     * Use with extreme caution to avoid key collisions.
      */
-    public static void subscribe(UUID id, Predicate<Integer> logic) {
-        subscribe(id, "general", 1, logic);
+    public void addTracker(KeyedTickable tracker) {
+        this.heartbeat.addTask(tracker);
     }
-
-    public static void delay(int delayTicks, Runnable logic) {
-        BGSCore.getInstance().getHeartbeat().getRegistry().scheduleDelayed(delayTicks, logic);
-    }
-
-    /**
-     * Warning dangerous to use
-     */
-    public static void addTracker(KeyedTickable tracker) {
-        BGSCore.getInstance().getHeartbeat().addTask(tracker);
-    }
-
 }

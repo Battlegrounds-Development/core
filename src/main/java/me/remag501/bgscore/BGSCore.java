@@ -1,20 +1,22 @@
 package me.remag501.bgscore;
 
+import me.remag501.bgscore.api.TaskHelper;
 import me.remag501.bgscore.heartbeat.HeartbeatService;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public class BGSCore extends JavaPlugin {
 
-    private static BGSCore instance;
-    private HeartbeatService heartbeatService;
+    private HeartbeatService heartbeat;
+    private TaskHelper taskHelper;
 
     @Override
     public void onEnable() {
-        instance = this;
+        // 1. Start the engine
+        this.heartbeat = new HeartbeatService();
+        this.heartbeat.runTaskTimer(this, 0L, 1L);
 
-        // Initialize and start the engine
-        this.heartbeatService = new HeartbeatService();
-        this.heartbeatService.runTaskTimer(this, 1L, 1L);
+        // 2. Instantiate the helper with the engine
+        this.taskHelper = new TaskHelper(this.heartbeat);
 
         getLogger().info("=================================");
         getLogger().info("   BGS Core Engine: ONLINE       ");
@@ -22,11 +24,15 @@ public class BGSCore extends JavaPlugin {
         getLogger().info("=================================");
     }
 
+    public TaskHelper getTaskHelper() {
+        return this.taskHelper;
+    }
+
     @Override
     public void onDisable() {
         // Safe cleanup: Clear all tasks on shutdown
-        if (heartbeatService != null) {
-            heartbeatService.getRegistry().getAllTasks().clear();
+        if (heartbeat != null) {
+            heartbeat.getRegistry().getAllTasks().clear();
         }
         getLogger().info("BGS Core Engine: SHUTDOWN");
     }
@@ -34,7 +40,7 @@ public class BGSCore extends JavaPlugin {
     /**
      * The gateway for other plugins to access the engine.
      */
-    public static BGSCore getInstance() {
-        return instance;
-    }
+//    public static BGSCore getInstance() {
+//        return instance;
+//    }
 }
