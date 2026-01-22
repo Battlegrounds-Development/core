@@ -74,4 +74,11 @@ public class TaskHelper {
         BGSCore.getInstance().getHeartbeat().getRegistry().scheduleDelayed(delayTicks, logic);
     }
 
+    /**
+     * Warning dangerous to use
+     */
+    public static void addTracker(KeyedTickable tracker) {
+        BGSCore.getInstance().getHeartbeat().addTask(tracker);
+    }
+
 }

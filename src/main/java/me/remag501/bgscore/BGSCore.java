@@ -37,8 +37,4 @@ public class BGSCore extends JavaPlugin {
     public static BGSCore getInstance() {
         return instance;
     }
-
-    public HeartbeatService getHeartbeat() {
-        return heartbeatService;
-    }
 }
