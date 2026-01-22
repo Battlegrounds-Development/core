@@ -26,7 +26,7 @@ public class BGSCore extends JavaPlugin {
     public void onDisable() {
         // Safe cleanup: Clear all tasks on shutdown
         if (heartbeatService != null) {
-            heartbeatService.getActiveTasks().clear();
+            heartbeatService.getRegistry().getAllTasks().clear();
         }
         getLogger().info("BGS Core Engine: SHUTDOWN");
     }

@@ -2,10 +2,13 @@ package me.remag501.bgscore.api;
 
 import java.util.UUID;
 
-public interface KeyedTickable extends Tickable {
-    /**
-     * @return The unique identifier for this task (e.g., the Item Entity UUID).
-     */
-    UUID getUniqueId();
+public interface KeyedTickable {
+    UUID getOwnerId(); // Formerly getUniqueId - the Player/Entity
+    String getTaskType(); // The specific name: "molotov", "perk_speed", etc.
+
+    default String getFullKey() {
+        return getOwnerId().toString() + ":" + getTaskType();
+    }
+
     boolean tick();
 }

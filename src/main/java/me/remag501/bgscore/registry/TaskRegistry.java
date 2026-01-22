@@ -1,38 +1,41 @@
 package me.remag501.bgscore.registry;
 
 import me.remag501.bgscore.api.KeyedTickable;
+import java.util.Collection;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class TaskRegistry {
 
-    // Using ConcurrentHashMap for thread-safety (industry standard)
-    private final Map<UUID, KeyedTickable> activeTasks = new ConcurrentHashMap<>();
+    // Storage using the composite String key: "UUID:Type-Random"
+    private final Map<String, KeyedTickable> activeTasks = new ConcurrentHashMap<>();
 
     public void register(KeyedTickable task) {
-        activeTasks.put(task.getUniqueId(), task);
+        activeTasks.put(task.getFullKey(), task);
     }
 
-    public void unregister(UUID id) {
-        activeTasks.remove(id);
-    }
-
-    public Optional<KeyedTickable> getTask(UUID id) {
-        return Optional.ofNullable(activeTasks.get(id));
-    }
-
-    public boolean isActive(UUID id) {
-        return activeTasks.containsKey(id);
+    public void unregister(String fullKey) {
+        activeTasks.remove(fullKey);
     }
 
     /**
-     * Internal Core use: Clears the registry of tasks that finished themselves.
+     * "The Purge": Removes ALL tasks associated with a specific owner.
+     * Essential for PlayerQuitEvent or EntityDeathEvent.
      */
-    public void removeIfFinished(UUID id, boolean isFinished) {
-        if (isFinished) {
-            activeTasks.remove(id);
-        }
+    public void unregisterAll(UUID ownerId) {
+        String prefix = ownerId.toString();
+        activeTasks.keySet().removeIf(key -> key.startsWith(prefix));
+    }
+
+    /**
+     * Provides the engine with the list of tasks to process.
+     */
+    public Collection<KeyedTickable> getAllTasks() {
+        return activeTasks.values();
+    }
+
+    public int getTaskCount() {
+        return activeTasks.size();
     }
 }

@@ -1,53 +1,36 @@
 package me.remag501.bgscore.heartbeat;
 
 import me.remag501.bgscore.api.KeyedTickable;
+import me.remag501.bgscore.registry.TaskRegistry;
 import org.bukkit.scheduler.BukkitRunnable;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class HeartbeatService extends BukkitRunnable {
 
-    // Map-backed storage: Key is the Task UUID, Value is the logic object
-    private final Map<java.util.UUID, KeyedTickable> activeTasks = new ConcurrentHashMap<>();
-
-    /**
-     * Registers a new task into the engine.
-     * ConcurrentHashMap handles the thread-safety so we don't need 'synchronized' blocks.
-     */
-    public void addTask(KeyedTickable task) {
-        activeTasks.put(task.getUniqueId(), task);
-    }
-
-    /**
-     * Allows other plugins to manually stop a task (e.g., defusing a bomb).
-     */
-    public void removeTask(java.util.UUID uuid) {
-        activeTasks.remove(uuid);
-    }
+    private final TaskRegistry registry = new TaskRegistry();
 
     @Override
     public void run() {
-        if (activeTasks.isEmpty()) return;
-
-        // Using an Iterator or removeIf on entrySet is the standard way
-        // to tick and prune in one pass.
-        activeTasks.entrySet().removeIf(entry -> {
+        // Use an iterator or a copy of the collection to avoid ConcurrentModificationException
+        for (KeyedTickable task : registry.getAllTasks()) {
             try {
-                // If tick() returns true, the task is finished and removed from the map
-                return entry.getValue().tick();
+                if (task.tick()) {
+                    registry.unregister(task.getFullKey());
+                }
             } catch (Exception e) {
-                // Industry standard: Catch exceptions so one bad item
-                // doesn't crash the entire Heartbeat/Server.
+                // If one task crashes, unregister it so it doesn't break the whole engine
+                registry.unregister(task.getFullKey());
                 e.printStackTrace();
-                return true; // Remove the "broken" task
             }
-        });
+        }
     }
 
-    /**
-     * Useful for debugging or API access.
-     */
-    public Map<java.util.UUID, KeyedTickable> getActiveTasks() {
-        return activeTasks;
+    public void addTask(KeyedTickable task) {
+        registry.register(task);
+    }
+
+    public TaskRegistry getRegistry() {
+        return registry;
     }
 }
