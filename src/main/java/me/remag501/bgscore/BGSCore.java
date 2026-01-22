@@ -4,6 +4,7 @@ import me.remag501.bgscore.api.TaskHelper;
 import me.remag501.bgscore.bus.EventBus;
 import me.remag501.bgscore.bus.GlobalListener;
 import me.remag501.bgscore.bus.SubscriptionBuilder;
+import me.remag501.bgscore.command.RootCommandRouter;
 import me.remag501.bgscore.heartbeat.HeartbeatService;
 import org.bukkit.Bukkit;
 import org.bukkit.event.Event;
@@ -15,6 +16,7 @@ public class BGSCore extends JavaPlugin {
     private HeartbeatService heartbeat;
     private TaskHelper taskHelper;
     private EventBus eventBus;
+    private RootCommandRouter commandRouter;
 
     @Override
     public void onEnable() {
@@ -28,6 +30,11 @@ public class BGSCore extends JavaPlugin {
         this.taskHelper = new TaskHelper(this.heartbeat);
 
         this.eventBus = new EventBus();
+
+        // Setup commands
+        this.commandRouter = new RootCommandRouter();
+        getCommand("bgs").setExecutor(this.commandRouter);
+        getCommand("bgs").setTabCompleter(this.commandRouter); // Add this if your router implements TabCompleter
 
         getServer().getPluginManager().registerEvents(new GlobalListener(), this);
 
@@ -59,6 +66,10 @@ public class BGSCore extends JavaPlugin {
 
     public EventBus getEventBus() {
         return eventBus;
+    }
+
+    public RootCommandRouter getCommandRouter() {
+        return commandRouter;
     }
 
 }

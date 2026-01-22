@@ -2,3 +2,8 @@ name: BGSCore
 version: '1.0-SNAPSHOT'
 main: me.remag501.bgscore.BGSCore
 api-version: '1.19'
+
+commands:
+  bgs:
+    description: Main command for the BGS Suite.
+    usage: /bgs <subcommand>
