@@ -1,5 +1,6 @@
 package me.remag501.bgscore.api;
 
+import me.remag501.bgscore.bus.SubscriptionBuilder;
 import me.remag501.bgscore.heartbeat.HeartbeatService;
 import org.bukkit.Bukkit;
 
@@ -62,6 +63,13 @@ public class TaskHelper {
     }
 
     /* --- Common Overloads --- */
+
+    public <T extends org.bukkit.event.Event> SubscriptionBuilder<T> subscribe(Class<T> eventClass) {
+        Bukkit.getLogger().info("[BGSCore] #Core-Bus# Registering new sub for: " + eventClass.getSimpleName());
+        return new SubscriptionBuilder<>(eventClass);
+    }
+
+
 
     public void subscribe(UUID id, int delay, int interval, Predicate<Integer> logic) {
         subscribe(id, "general", delay, interval, logic);
