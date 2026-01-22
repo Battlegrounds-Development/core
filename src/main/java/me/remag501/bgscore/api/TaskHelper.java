@@ -69,4 +69,9 @@ public class TaskHelper {
     public static void subscribe(UUID id, Predicate<Integer> logic) {
         subscribe(id, "general", 1, logic);
     }
+
+    public static void delay(int delayTicks, Runnable logic) {
+        BGSCore.getInstance().getHeartbeat().getRegistry().scheduleDelayed(delayTicks, logic);
+    }
+
 }

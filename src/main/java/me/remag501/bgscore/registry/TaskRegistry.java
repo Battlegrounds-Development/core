@@ -1,15 +1,16 @@
 package me.remag501.bgscore.registry;
 
 import me.remag501.bgscore.api.KeyedTickable;
-import java.util.Collection;
-import java.util.Map;
-import java.util.UUID;
+import org.bukkit.Bukkit;
+
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class TaskRegistry {
 
     // Storage using the composite String key: "UUID:Type-Random"
     private final Map<String, KeyedTickable> activeTasks = new ConcurrentHashMap<>();
+    private final Map<Long, List<Runnable>> delayedTasks = new ConcurrentHashMap<>();
 
     public void register(KeyedTickable task) {
         activeTasks.put(task.getFullKey(), task);
@@ -26,6 +27,18 @@ public class TaskRegistry {
     public void unregisterAll(UUID ownerId) {
         String prefix = ownerId.toString();
         activeTasks.keySet().removeIf(key -> key.startsWith(prefix));
+    }
+
+    public void scheduleDelayed(int delayTicks, Runnable logic) {
+        // Current Tick + Delay = Target Tick
+        long targetTick = Bukkit.getCurrentTick() + delayTicks;
+
+        delayedTasks.computeIfAbsent(targetTick, k -> new ArrayList<>()).add(logic);
+    }
+
+    public List<Runnable> pollDelayedTasks(long currentTick) {
+        // If we have tasks for this exact tick, grab them and remove from map
+        return delayedTasks.remove(currentTick);
     }
 
     /**
