@@ -3,6 +3,7 @@ package me.remag501.bgscore.api;
 import me.remag501.bgscore.bus.SubscriptionBuilder;
 import me.remag501.bgscore.heartbeat.HeartbeatService;
 import org.bukkit.Bukkit;
+import org.bukkit.event.Event;
 
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -24,33 +25,51 @@ public class TaskHelper {
         this.heartbeat = heartbeat;
     }
 
+    // --- HEARTBEAT / TASK METHODS ---
+
     /**
-     * The Master Method.
-     * @param delay How many ticks to wait before starting.
-     * @param interval Ticks between each execution.
+     * The primary task registration method.
+     * * @param ownerId         The UUID of the player or object owning this task.
+     * @param category        The unique identifier for this task type (e.g., "infernus-trail").
+     * @param delay           How many ticks to wait before the first execution.
+     * @param interval        Ticks between each subsequent execution.
+     * @param allowDuplicates If true, appends a random suffix to the category to allow multiple instances.
+     * If false, removes any existing task with the same ownerId and category.
+     * @param logic           The task logic. Returns true to terminate the task, false to continue.
      */
-    public void subscribe(UUID ownerId, String category, int delay, int interval, Predicate<Integer> logic) {
-        String uniqueTaskName = category + "-" + UUID.randomUUID().toString().substring(0, 4);
-        long startTick = Bukkit.getCurrentTick() + delay;
+    /**
+     * The primary task registration method.
+     */
+    public void subscribe(UUID ownerId, String category, int delay, int interval, boolean allowDuplicates, Predicate<Integer> logic) {
+        // Safety check for modulo logic
+        int safeInterval = Math.max(1, interval);
+        String taskName;
+
+        if (allowDuplicates) {
+            // Force-unique name
+            taskName = category + "-" + UUID.randomUUID().toString().substring(0, 4);
+        } else {
+            // Enforce singleton category
+            taskName = category;
+            if (this.heartbeat.hasTask(ownerId, taskName)) {
+                this.heartbeat.removeTask(ownerId, taskName);
+            }
+        }
 
         this.heartbeat.addTask(new KeyedTickable() {
             private int elapsed = 0;
+            private final long startTick = Bukkit.getCurrentTick() + delay;
 
-            @Override
-            public UUID getOwnerId() { return ownerId; }
-
-            @Override
-            public String getTaskType() { return uniqueTaskName; }
+            @Override public UUID getOwnerId() { return ownerId; }
+            @Override public String getTaskType() { return taskName; }
 
             @Override
             public boolean tick() {
-                // If the server hasn't reached our start time yet, just wait
-                if (Bukkit.getCurrentTick() < startTick) {
-                    return false;
-                }
+                // Wait until the delayed start tick is reached
+                if (Bukkit.getCurrentTick() < startTick) return false;
 
-                // Logic for the interval
-                if (elapsed % interval == 0) {
+                // Execute logic based on the interval
+                if (elapsed % safeInterval == 0) {
                     boolean shouldStop = logic.test(elapsed);
                     elapsed++;
                     return shouldStop;
@@ -62,32 +81,55 @@ public class TaskHelper {
         });
     }
 
-    /* --- Common Overloads --- */
-
-    public <T extends org.bukkit.event.Event> SubscriptionBuilder<T> subscribe(Class<T> eventClass) {
-        Bukkit.getLogger().info("[BGSCore] #Core-Bus# Registering new sub for: " + eventClass.getSimpleName());
-        return new SubscriptionBuilder<>(eventClass);
+    /**
+     * Overload for {@link #subscribe(UUID, String, int, int, boolean, Predicate)} that defaults
+     * allowDuplicates to false.
+     */
+    public void subscribe(UUID ownerId, String category, int delay, int interval, Predicate<Integer> logic) {
+        subscribe(ownerId, category, delay, interval, false, logic);
     }
 
-
-
+    /**
+     * Convenience overload for general tasks without a specific category name.
+     */
     public void subscribe(UUID id, int delay, int interval, Predicate<Integer> logic) {
         subscribe(id, "general", delay, interval, logic);
     }
 
+    /**
+     * Convenience overload for tasks starting immediately.
+     */
     public void subscribe(UUID id, int interval, Predicate<Integer> logic) {
         subscribe(id, 0, interval, logic);
     }
 
+    /**
+     * Convenience overload for tasks running every tick starting immediately.
+     */
     public void subscribe(UUID id, Predicate<Integer> logic) {
         subscribe(id, "general", 0, 1, logic);
     }
 
     /**
-     * Runs once after a delay.
+     * Schedules a simple one-time task to run after a specific delay.
+     * * @param delayTicks Ticks to wait before execution.
+     * @param logic      The code to run.
      */
     public void delay(int delayTicks, Runnable logic) {
         this.heartbeat.getRegistry().scheduleDelayed(delayTicks, logic);
+    }
+
+    // --- EVENT BUS METHODS ---
+
+    /**
+     * Initiates the fluently-styled registration of an event listener.
+     * * @param eventClass The Bukkit Event class to listen for.
+     * @param <T>        The event type.
+     * @return A SubscriptionBuilder to define filters and handlers.
+     */
+    public <T extends Event> SubscriptionBuilder<T> subscribe(Class<T> eventClass) {
+        Bukkit.getLogger().info("[BGSCore] #Core-Bus# Registering new sub for: " + eventClass.getSimpleName());
+        return new SubscriptionBuilder<>(eventClass);
     }
 
     /**
@@ -97,4 +139,5 @@ public class TaskHelper {
     public void addTracker(KeyedTickable tracker) {
         this.heartbeat.addTask(tracker);
     }
+
 }

@@ -7,6 +7,7 @@ import org.bukkit.scheduler.BukkitRunnable;
 
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class HeartbeatService extends BukkitRunnable {
@@ -47,4 +48,15 @@ public class HeartbeatService extends BukkitRunnable {
     public TaskRegistry getRegistry() {
         return registry;
     }
+
+    public boolean hasTask(UUID ownerId, String category) {
+        return registry.hasTask(ownerId, category);
+    }
+
+    public void removeTask(UUID ownerId, String category) {
+        registry.removeTask(ownerId, category);
+    }
+
+
+
 }

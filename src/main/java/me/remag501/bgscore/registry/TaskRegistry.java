@@ -51,4 +51,21 @@ public class TaskRegistry {
     public int getTaskCount() {
         return activeTasks.size();
     }
+
+    /**
+     * Checks if an owner already has a task of a specific category active.
+     */
+    public boolean hasTask(UUID ownerId, String category) {
+        String prefix = ownerId.toString() + ":" + category;
+        return activeTasks.keySet().stream().anyMatch(key -> key.startsWith(prefix));
+    }
+
+    /**
+     * Removes a specific category of task for an owner.
+     */
+    public void removeTask(UUID ownerId, String category) {
+        String prefix = ownerId.toString() + ":" + category;
+        activeTasks.keySet().removeIf(key -> key.startsWith(prefix));
+    }
+
 }
