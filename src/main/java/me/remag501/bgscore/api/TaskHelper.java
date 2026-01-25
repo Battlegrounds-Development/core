@@ -1,5 +1,6 @@
 package me.remag501.bgscore.api;
 
+import me.remag501.bgscore.BGSCore;
 import me.remag501.bgscore.bus.SubscriptionBuilder;
 import me.remag501.bgscore.heartbeat.HeartbeatService;
 import org.bukkit.Bukkit;
@@ -130,6 +131,22 @@ public class TaskHelper {
     public <T extends Event> SubscriptionBuilder<T> subscribe(Class<T> eventClass) {
         Bukkit.getLogger().info("[BGSCore] #Core-Bus# Registering new sub for: " + eventClass.getSimpleName());
         return new SubscriptionBuilder<>(eventClass);
+    }
+
+    // --- Unregistration & Management ---
+
+    /**
+     * Surgically removes a specific event listener namespace for a player.
+     */
+    public void unregisterListener(UUID ownerId, String namespace) {
+        BGSCore.getInstance().getEventBus().unregister(ownerId, namespace);
+    }
+
+    /**
+     * Surgically removes a specific task namespace for a player.
+     */
+    public void stopTask(UUID ownerId, String namespace) {
+        this.heartbeat.removeTask(ownerId, namespace);
     }
 
     /**
