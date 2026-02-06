@@ -1,7 +1,7 @@
-package me.remag501.bgscore.api.bus;
+package me.remag501.bgscore.api.event;
 
-import me.remag501.bgscore.internal.bus.EventBus;
-import me.remag501.bgscore.internal.bus.Subscription;
+import me.remag501.bgscore.internal.event.EventRegistry;
+import me.remag501.bgscore.internal.event.Subscription;
 import org.bukkit.event.Event;
 
 import java.util.ArrayList;
@@ -12,15 +12,15 @@ import java.util.function.Predicate;
 
 public class SubscriptionBuilder<T extends Event> {
 
-    private final EventBus eventBus;
+    private final EventRegistry eventRegistry;
     private final Class<T> eventClass;
 
     private final List<Predicate<T>> filters = new ArrayList<>();
     private UUID ownerId = null;
     private String namespace = "general";
 
-    public SubscriptionBuilder(EventBus eventBus, Class<T> eventClass) {
-        this.eventBus = eventBus;
+    public SubscriptionBuilder(EventRegistry eventRegistry, Class<T> eventClass) {
+        this.eventRegistry = eventRegistry;
         this.eventClass = eventClass;
     }
 
@@ -41,6 +41,6 @@ public class SubscriptionBuilder<T extends Event> {
 
     public void handler(Consumer<T> handler) {
         Subscription<T> sub = new Subscription<>(filters, handler, ownerId, namespace);
-        eventBus.register(eventClass, sub);
+        eventRegistry.register(eventClass, sub);
     }
 }

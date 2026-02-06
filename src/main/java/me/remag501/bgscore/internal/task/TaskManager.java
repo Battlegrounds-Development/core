@@ -1,9 +1,9 @@
-package me.remag501.bgscore.api;
+package me.remag501.bgscore.internal.task;
 
-import me.remag501.bgscore.internal.bus.EventBus;
-import me.remag501.bgscore.api.bus.SubscriptionBuilder;
-import me.remag501.bgscore.internal.service.HeartbeatService;
-import me.remag501.bgscore.internal.tick.KeyedTickable;
+import me.remag501.bgscore.api.event.EventService;
+import me.remag501.bgscore.api.task.TaskService;
+import me.remag501.bgscore.internal.event.EventRegistry;
+import me.remag501.bgscore.api.event.SubscriptionBuilder;
 import org.bukkit.Bukkit;
 import org.bukkit.event.Event;
 
@@ -14,17 +14,15 @@ import java.util.function.Predicate;
  * Service class to bridge external plugins to the BGS Core Heartbeat.
  * Access this via BGSCore#getTaskHelper().
  */
-public class TaskHelper {
+public class TaskManager implements TaskService {
 
-    private final EventBus eventBus;
     private final HeartbeatService heartbeat;
 
     /**
      * Constructor used for Dependency Injection.
      * @param heartbeat The engine service this helper will feed tasks into.
      */
-    public TaskHelper(EventBus eventBus, HeartbeatService heartbeat) {
-        this.eventBus = eventBus;
+    public TaskManager(HeartbeatService heartbeat) {
         this.heartbeat = heartbeat;
     }
 
@@ -120,28 +118,6 @@ public class TaskHelper {
      */
     public void delay(int delayTicks, Runnable logic) {
         this.heartbeat.getRegistry().scheduleDelayed(delayTicks, logic);
-    }
-
-    // --- EVENT BUS METHODS ---
-
-    /**
-     * Initiates the fluently-styled registration of an event listener.
-     * * @param eventClass The Bukkit Event class to listen for.
-     * @param <T>        The event type.
-     * @return A SubscriptionBuilder to define filters and handlers.
-     */
-    public <T extends Event> SubscriptionBuilder<T> subscribe(Class<T> eventClass) {
-        Bukkit.getLogger().info("[BGSCore] #Core-Bus# Registering new sub for: " + eventClass.getSimpleName());
-        return new SubscriptionBuilder<>(eventBus, eventClass);
-    }
-
-    // --- Unregistration & Management ---
-
-    /**
-     * Surgically removes a specific event listener namespace for a player.
-     */
-    public void unregisterListener(UUID ownerId, String namespace) {
-        eventBus.unregister(ownerId, namespace);
     }
 
     /**

@@ -1,10 +1,10 @@
-package me.remag501.bgscore.internal.bus;
+package me.remag501.bgscore.internal.event;
 
 import org.bukkit.event.Event;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
-public class EventBus {
+public class EventRegistry {
     // Structure: EventClass -> Map<UUID, Map<Namespace, Subscription>>
     private final Map<Class<? extends Event>, Map<UUID, Map<String, Subscription<?>>>> scopedRegistry = new ConcurrentHashMap<>();
 

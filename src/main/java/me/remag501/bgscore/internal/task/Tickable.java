@@ -1,4 +1,4 @@
-package me.remag501.bgscore.internal.tick;
+package me.remag501.bgscore.internal.task;
 
 /**
  * Represents a logic unit that needs to run every server tick.

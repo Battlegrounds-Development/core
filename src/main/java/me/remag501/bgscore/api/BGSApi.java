@@ -1,22 +1,48 @@
 package me.remag501.bgscore.api;
 
+import me.remag501.bgscore.api.command.CommandService;
+import me.remag501.bgscore.api.event.EventService;
+import me.remag501.bgscore.api.task.TaskService;
 import org.bukkit.Bukkit;
 
+/**
+ * The primary entry point for the BGSCore API.
+ * All Perk plugins should access Core features through these methods.
+ */
 public final class BGSApi {
 
+    // Private constructor to prevent instantiation
+    private BGSApi() {}
+
     /**
-     * Entry point for Ticking, Delays, and Event Subscriptions.
+     * @return The service for scheduling heartbeats and delayed tasks.
      */
-    public static TaskHelper getTaskHelper() {
-        var rsp = Bukkit.getServicesManager().getRegistration(TaskHelper.class);
-        return (rsp != null) ? rsp.getProvider() : null;
+    public static TaskService tasks() {
+        return getService(TaskService.class);
     }
 
     /**
-     * Entry point for Command Registration and Routing.
+     * @return The service for fluent event subscriptions.
      */
-    public static RootCommandRouter getCommandRouter() {
-        var rsp = Bukkit.getServicesManager().getRegistration(RootCommandRouter.class);
-        return (rsp != null) ? rsp.getProvider() : null;
+    public static EventService events() {
+        return getService(EventService.class);
+    }
+
+    /**
+     * @return The service for registering subcommands to the /bgs command.
+     */
+    public static CommandService commands() {
+        return getService(CommandService.class);
+    }
+
+    /**
+     * Internal helper to fetch registered services from Bukkit.
+     */
+    private static <T> T getService(Class<T> serviceClass) {
+        var registration = Bukkit.getServicesManager().getRegistration(serviceClass);
+        if (registration == null) {
+            throw new IllegalStateException("BGSCore Service " + serviceClass.getSimpleName() + " is not registered!");
+        }
+        return registration.getProvider();
     }
 }

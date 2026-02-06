@@ -1,6 +1,5 @@
-package me.remag501.bgscore.internal.listener;
+package me.remag501.bgscore.internal.event;
 
-import me.remag501.bgscore.internal.bus.EventBus;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
 import org.bukkit.event.Event;
@@ -19,14 +18,14 @@ import java.util.UUID;
 
 public class GlobalListener implements Listener {
 
-    private final EventBus eventBus;
+    private final EventRegistry eventRegistry;
 
-    public GlobalListener(EventBus eventBus) {
-        this.eventBus = eventBus;
+    public GlobalListener(EventRegistry eventRegistry) {
+        this.eventRegistry = eventRegistry;
     }
 
     private void post(Event event, UUID uuid) {
-        eventBus.post(event, uuid);
+        eventRegistry.post(event, uuid);
     }
 
     // --- Combat & Damage ---

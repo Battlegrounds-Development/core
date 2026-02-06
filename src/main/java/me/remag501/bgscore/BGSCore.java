@@ -1,10 +1,14 @@
 package me.remag501.bgscore;
 
-import me.remag501.bgscore.api.TaskHelper;
-import me.remag501.bgscore.internal.bus.EventBus;
-import me.remag501.bgscore.internal.listener.GlobalListener;
-import me.remag501.bgscore.api.RootCommandRouter;
-import me.remag501.bgscore.internal.service.HeartbeatService;
+import me.remag501.bgscore.api.command.CommandService;
+import me.remag501.bgscore.api.event.EventService;
+import me.remag501.bgscore.api.task.TaskService;
+import me.remag501.bgscore.internal.event.EventManager;
+import me.remag501.bgscore.internal.task.TaskManager;
+import me.remag501.bgscore.internal.event.EventRegistry;
+import me.remag501.bgscore.internal.event.GlobalListener;
+import me.remag501.bgscore.internal.command.CommandManager;
+import me.remag501.bgscore.internal.task.HeartbeatService;
 import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -12,31 +16,32 @@ public class BGSCore extends JavaPlugin {
 
     // Internal references
     private HeartbeatService heartbeat;
-    private TaskHelper taskHelper;
-    private EventBus eventBus;
-    private RootCommandRouter commandRouter;
 
     @Override
     public void onEnable() {
         // 1. Initialize logic
         this.heartbeat = new HeartbeatService();
         this.heartbeat.runTaskTimer(this, 0L, 1L);
-        this.eventBus = new EventBus();
-        this.taskHelper = new TaskHelper(eventBus, heartbeat);
 
-        // 2. REGISTER SERVICES (The "Fix")
-        // We register the specific classes, not the whole BGSCore instance
+        EventRegistry eventRegistry = new EventRegistry();
+
+        TaskManager taskManager = new TaskManager(heartbeat);
+        EventManager eventManager = new EventManager(eventRegistry);
+        CommandManager commandManager = new CommandManager();
+
+        // 2. REGISTER SERVICES
         var sm = getServer().getServicesManager();
 
-        sm.register(TaskHelper.class, this.taskHelper, this, ServicePriority.Normal);
-        sm.register(RootCommandRouter.class, this.commandRouter, this, ServicePriority.Normal);
+        sm.register(TaskService.class, taskManager, this, ServicePriority.Normal);
+        sm.register(EventService.class, eventManager, this, ServicePriority.Normal);
+        sm.register(CommandService.class, commandManager, this, ServicePriority.Normal);
 
         // 3. Setup commands
-        this.commandRouter = new RootCommandRouter();
-        getCommand("bgs").setExecutor(this.commandRouter);
-        getCommand("bgs").setTabCompleter(this.commandRouter);
+        CommandManager commandRouter = new CommandManager();
+        getCommand("bgs").setExecutor(commandRouter);
+        getCommand("bgs").setTabCompleter(commandRouter);
 
-        getServer().getPluginManager().registerEvents(new GlobalListener(eventBus), this);
+        getServer().getPluginManager().registerEvents(new GlobalListener(eventRegistry), this);
 
         getLogger().info("BGS Core Engine: Services Registered.");
     }

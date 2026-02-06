@@ -1,9 +1,10 @@
-package me.remag501.bgscore.api;
+package me.remag501.bgscore.internal.command;
 
+import me.remag501.bgscore.api.command.CommandService;
 import org.bukkit.command.*;
 import java.util.*;
 
-public class RootCommandRouter implements CommandExecutor, TabCompleter {
+public class CommandManager implements CommandService, CommandExecutor, TabCompleter {
     private final Map<String, CommandExecutor> subcommands = new HashMap<>();
 
     public void registerSubcommand(String label, CommandExecutor executor) {
