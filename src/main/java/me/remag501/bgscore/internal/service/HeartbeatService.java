@@ -1,7 +1,7 @@
-package me.remag501.bgscore.heartbeat;
+package me.remag501.bgscore.internal.service;
 
-import me.remag501.bgscore.tick.KeyedTickable;
-import me.remag501.bgscore.registry.TaskRegistry;
+import me.remag501.bgscore.internal.tick.KeyedTickable;
+import me.remag501.bgscore.internal.registry.TaskRegistry;
 import org.bukkit.Bukkit;
 import org.bukkit.scheduler.BukkitRunnable;
 

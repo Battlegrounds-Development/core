@@ -1,10 +1,10 @@
 package me.remag501.bgscore;
 
 import me.remag501.bgscore.api.TaskHelper;
-import me.remag501.bgscore.api.EventBus;
-import me.remag501.bgscore.bus.GlobalListener;
+import me.remag501.bgscore.api.bus.EventBus;
+import me.remag501.bgscore.internal.listener.GlobalListener;
 import me.remag501.bgscore.api.RootCommandRouter;
-import me.remag501.bgscore.heartbeat.HeartbeatService;
+import me.remag501.bgscore.internal.service.HeartbeatService;
 import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -29,7 +29,6 @@ public class BGSCore extends JavaPlugin {
         var sm = getServer().getServicesManager();
 
         sm.register(TaskHelper.class, this.taskHelper, this, ServicePriority.Normal);
-        sm.register(EventBus.class, this.eventBus, this, ServicePriority.Normal);
         sm.register(RootCommandRouter.class, this.commandRouter, this, ServicePriority.Normal);
 
         // 3. Setup commands

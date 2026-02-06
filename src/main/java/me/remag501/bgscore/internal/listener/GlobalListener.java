@@ -1,6 +1,6 @@
-package me.remag501.bgscore.bus;
+package me.remag501.bgscore.internal.listener;
 
-import me.remag501.bgscore.api.EventBus;
+import me.remag501.bgscore.api.bus.EventBus;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
 import org.bukkit.event.Event;

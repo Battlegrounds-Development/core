@@ -1,6 +1,5 @@
-package me.remag501.bgscore.api;
+package me.remag501.bgscore.api.bus;
 
-import me.remag501.bgscore.bus.Subscription;
 import org.bukkit.event.Event;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;

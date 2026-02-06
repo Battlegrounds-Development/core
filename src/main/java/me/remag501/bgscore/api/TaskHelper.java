@@ -1,8 +1,9 @@
 package me.remag501.bgscore.api;
 
-import me.remag501.bgscore.bus.SubscriptionBuilder;
-import me.remag501.bgscore.heartbeat.HeartbeatService;
-import me.remag501.bgscore.tick.KeyedTickable;
+import me.remag501.bgscore.api.bus.EventBus;
+import me.remag501.bgscore.api.bus.SubscriptionBuilder;
+import me.remag501.bgscore.internal.service.HeartbeatService;
+import me.remag501.bgscore.internal.tick.KeyedTickable;
 import org.bukkit.Bukkit;
 import org.bukkit.event.Event;
 

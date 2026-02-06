@@ -1,6 +1,6 @@
-package me.remag501.bgscore.registry;
+package me.remag501.bgscore.internal.registry;
 
-import me.remag501.bgscore.tick.KeyedTickable;
+import me.remag501.bgscore.internal.tick.KeyedTickable;
 import org.bukkit.Bukkit;
 
 import java.util.*;

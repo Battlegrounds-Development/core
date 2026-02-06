@@ -1,4 +1,4 @@
-package me.remag501.bgscore.tick;
+package me.remag501.bgscore.internal.tick;
 
 import java.util.UUID;
 
