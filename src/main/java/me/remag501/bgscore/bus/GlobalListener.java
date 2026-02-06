@@ -1,7 +1,6 @@
 package me.remag501.bgscore.bus;
 
-import me.remag501.bgscore.BGSCore;
-import org.bukkit.Bukkit;
+import me.remag501.bgscore.api.EventBus;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
 import org.bukkit.event.Event;
@@ -20,8 +19,14 @@ import java.util.UUID;
 
 public class GlobalListener implements Listener {
 
+    private final EventBus eventBus;
+
+    public GlobalListener(EventBus eventBus) {
+        this.eventBus = eventBus;
+    }
+
     private void post(Event event, UUID uuid) {
-        BGSCore.getInstance().getEventBus().post(event, uuid);
+        eventBus.post(event, uuid);
     }
 
     // --- Combat & Damage ---
@@ -121,22 +126,22 @@ public class GlobalListener implements Listener {
 
     @EventHandler(priority = EventPriority.NORMAL)
     public void onJoin(PlayerJoinEvent event) {
-        BGSCore.getInstance().getEventBus().post(event, event.getPlayer().getUniqueId());
+        post(event, event.getPlayer().getUniqueId());
     }
 
     @EventHandler(priority = EventPriority.NORMAL)
     public void onQuit(PlayerQuitEvent event) {
-        BGSCore.getInstance().getEventBus().post(event, event.getPlayer().getUniqueId());
+        post(event, event.getPlayer().getUniqueId());
     }
 
     @EventHandler(priority = EventPriority.NORMAL)
     public void onWorldChange(PlayerChangedWorldEvent event) {
-        BGSCore.getInstance().getEventBus().post(event, event.getPlayer().getUniqueId());
+        post(event, event.getPlayer().getUniqueId());
     }
 
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
     public void onBlockBreak(BlockBreakEvent event) {
-        BGSCore.getInstance().getEventBus().post(event, event.getPlayer().getUniqueId());
+        post(event, event.getPlayer().getUniqueId());
     }
 
 }

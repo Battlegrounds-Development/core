@@ -1,13 +1,12 @@
 package me.remag501.bgscore.api;
 
-import me.remag501.bgscore.BGSCore;
 import me.remag501.bgscore.bus.SubscriptionBuilder;
 import me.remag501.bgscore.heartbeat.HeartbeatService;
+import me.remag501.bgscore.tick.KeyedTickable;
 import org.bukkit.Bukkit;
 import org.bukkit.event.Event;
 
 import java.util.UUID;
-import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 /**
@@ -16,13 +15,15 @@ import java.util.function.Predicate;
  */
 public class TaskHelper {
 
+    private final EventBus eventBus;
     private final HeartbeatService heartbeat;
 
     /**
      * Constructor used for Dependency Injection.
      * @param heartbeat The engine service this helper will feed tasks into.
      */
-    public TaskHelper(HeartbeatService heartbeat) {
+    public TaskHelper(EventBus eventBus, HeartbeatService heartbeat) {
+        this.eventBus = eventBus;
         this.heartbeat = heartbeat;
     }
 
@@ -130,7 +131,7 @@ public class TaskHelper {
      */
     public <T extends Event> SubscriptionBuilder<T> subscribe(Class<T> eventClass) {
         Bukkit.getLogger().info("[BGSCore] #Core-Bus# Registering new sub for: " + eventClass.getSimpleName());
-        return new SubscriptionBuilder<>(eventClass);
+        return new SubscriptionBuilder<>(eventBus, eventClass);
     }
 
     // --- Unregistration & Management ---
@@ -139,7 +140,7 @@ public class TaskHelper {
      * Surgically removes a specific event listener namespace for a player.
      */
     public void unregisterListener(UUID ownerId, String namespace) {
-        BGSCore.getInstance().getEventBus().unregister(ownerId, namespace);
+        eventBus.unregister(ownerId, namespace);
     }
 
     /**
@@ -147,14 +148,6 @@ public class TaskHelper {
      */
     public void stopTask(UUID ownerId, String namespace) {
         this.heartbeat.removeTask(ownerId, namespace);
-    }
-
-    /**
-     * INTERNAL USE ONLY: Bypasses the helper logic to add a raw KeyedTickable.
-     * Use with extreme caution to avoid key collisions.
-     */
-    public void addTracker(KeyedTickable tracker) {
-        this.heartbeat.addTask(tracker);
     }
 
 }

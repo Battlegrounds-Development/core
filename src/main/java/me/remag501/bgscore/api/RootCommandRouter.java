@@ -1,4 +1,4 @@
-package me.remag501.bgscore.command;
+package me.remag501.bgscore.api;
 
 import org.bukkit.command.*;
 import java.util.*;

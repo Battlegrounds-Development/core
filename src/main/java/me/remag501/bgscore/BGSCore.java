@@ -1,18 +1,16 @@
 package me.remag501.bgscore;
 
 import me.remag501.bgscore.api.TaskHelper;
-import me.remag501.bgscore.bus.EventBus;
+import me.remag501.bgscore.api.EventBus;
 import me.remag501.bgscore.bus.GlobalListener;
-import me.remag501.bgscore.bus.SubscriptionBuilder;
-import me.remag501.bgscore.command.RootCommandRouter;
+import me.remag501.bgscore.api.RootCommandRouter;
 import me.remag501.bgscore.heartbeat.HeartbeatService;
-import org.bukkit.Bukkit;
-import org.bukkit.event.Event;
+import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public class BGSCore extends JavaPlugin {
 
-    private static BGSCore instance; // The "Singleton" reference
+    // Internal references
     private HeartbeatService heartbeat;
     private TaskHelper taskHelper;
     private EventBus eventBus;
@@ -20,56 +18,35 @@ public class BGSCore extends JavaPlugin {
 
     @Override
     public void onEnable() {
-        instance = this;
-
-        // 1. Start the engine
+        // 1. Initialize logic
         this.heartbeat = new HeartbeatService();
         this.heartbeat.runTaskTimer(this, 0L, 1L);
-
-        // 2. Instantiate the helper with the engine
-        this.taskHelper = new TaskHelper(this.heartbeat);
-
         this.eventBus = new EventBus();
+        this.taskHelper = new TaskHelper(eventBus, heartbeat);
 
-        // Setup commands
+        // 2. REGISTER SERVICES (The "Fix")
+        // We register the specific classes, not the whole BGSCore instance
+        var sm = getServer().getServicesManager();
+
+        sm.register(TaskHelper.class, this.taskHelper, this, ServicePriority.Normal);
+        sm.register(EventBus.class, this.eventBus, this, ServicePriority.Normal);
+        sm.register(RootCommandRouter.class, this.commandRouter, this, ServicePriority.Normal);
+
+        // 3. Setup commands
         this.commandRouter = new RootCommandRouter();
         getCommand("bgs").setExecutor(this.commandRouter);
-        getCommand("bgs").setTabCompleter(this.commandRouter); // Add this if your router implements TabCompleter
+        getCommand("bgs").setTabCompleter(this.commandRouter);
 
-        getServer().getPluginManager().registerEvents(new GlobalListener(), this);
+        getServer().getPluginManager().registerEvents(new GlobalListener(eventBus), this);
 
-        getLogger().info("=================================");
-        getLogger().info("   BGS Core Engine: ONLINE       ");
-        getLogger().info("   Heartbeat: 20 ticks/sec       ");
-        getLogger().info("=================================");
+        getLogger().info("BGS Core Engine: Services Registered.");
     }
 
     @Override
     public void onDisable() {
-        // Safe cleanup: Clear all tasks on shutdown
         if (heartbeat != null) {
             heartbeat.getRegistry().getAllTasks().clear();
         }
-        getLogger().info("BGS Core Engine: SHUTDOWN");
+        // Services are automatically unregistered by Bukkit when the plugin disables!
     }
-
-    /**
-     * The gateway for other plugins to access the engine.
-     */
-    public static BGSCore getInstance() {
-        return instance;
-    }
-
-    public TaskHelper getApi() {
-        return this.taskHelper;
-    }
-
-    public EventBus getEventBus() {
-        return eventBus;
-    }
-
-    public RootCommandRouter getCommandRouter() {
-        return commandRouter;
-    }
-
 }

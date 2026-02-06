@@ -1,14 +1,12 @@
 package me.remag501.bgscore.heartbeat;
 
-import me.remag501.bgscore.api.KeyedTickable;
+import me.remag501.bgscore.tick.KeyedTickable;
 import me.remag501.bgscore.registry.TaskRegistry;
 import org.bukkit.Bukkit;
 import org.bukkit.scheduler.BukkitRunnable;
 
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 public class HeartbeatService extends BukkitRunnable {
 
