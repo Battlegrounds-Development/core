@@ -1,7 +1,7 @@
 package me.remag501.bgscore;
 
 import me.remag501.bgscore.api.TaskHelper;
-import me.remag501.bgscore.api.bus.EventBus;
+import me.remag501.bgscore.internal.bus.EventBus;
 import me.remag501.bgscore.internal.listener.GlobalListener;
 import me.remag501.bgscore.api.RootCommandRouter;
 import me.remag501.bgscore.internal.service.HeartbeatService;

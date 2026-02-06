@@ -1,4 +1,4 @@
-package me.remag501.bgscore.api.bus;
+package me.remag501.bgscore.internal.bus;
 
 import org.bukkit.event.Event;
 import java.util.*;

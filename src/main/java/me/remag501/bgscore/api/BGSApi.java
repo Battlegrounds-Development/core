@@ -1,6 +1,5 @@
 package me.remag501.bgscore.api;
 
-import me.remag501.bgscore.api.bus.EventBus;
 import org.bukkit.Bukkit;
 
 public final class BGSApi {

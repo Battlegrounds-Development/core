@@ -1,5 +1,7 @@
 package me.remag501.bgscore.api.bus;
 
+import me.remag501.bgscore.internal.bus.EventBus;
+import me.remag501.bgscore.internal.bus.Subscription;
 import org.bukkit.event.Event;
 
 import java.util.ArrayList;
