@@ -17,13 +17,15 @@ import java.util.function.Predicate;
 public class TaskManager implements TaskService {
 
     private final HeartbeatService heartbeat;
+    private final TaskRegistry taskRegistry;
 
     /**
      * Constructor used for Dependency Injection.
      * @param heartbeat The engine service this helper will feed tasks into.
      */
-    public TaskManager(HeartbeatService heartbeat) {
+    public TaskManager(HeartbeatService heartbeat, TaskRegistry taskRegistry) {
         this.heartbeat = heartbeat;
+        this.taskRegistry = taskRegistry;
     }
 
     // --- HEARTBEAT / TASK METHODS ---
@@ -117,7 +119,7 @@ public class TaskManager implements TaskService {
      * @param logic      The code to run.
      */
     public void delay(int delayTicks, Runnable logic) {
-        this.heartbeat.getRegistry().scheduleDelayed(delayTicks, logic);
+        taskRegistry.scheduleDelayed(delayTicks, logic);
     }
 
     /**

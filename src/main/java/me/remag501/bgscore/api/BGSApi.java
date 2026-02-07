@@ -1,5 +1,6 @@
 package me.remag501.bgscore.api;
 
+import me.remag501.bgscore.api.ability.AbilityService;
 import me.remag501.bgscore.api.command.CommandService;
 import me.remag501.bgscore.api.event.EventService;
 import me.remag501.bgscore.api.task.TaskService;
@@ -34,6 +35,14 @@ public final class BGSApi {
     public static CommandService commands() {
         return getService(CommandService.class);
     }
+
+    /**
+     * @return The service for registering cooldowns, charges, and ultimates
+     */
+    public static AbilityService ability() {
+        return getService(AbilityService.class);
+    }
+
 
     /**
      * Internal helper to fetch registered services from Bukkit.
