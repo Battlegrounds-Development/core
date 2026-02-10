@@ -2,6 +2,7 @@ package me.remag501.bgscore.internal.combat;
 
 import me.remag501.bgscore.api.combat.AttributeService;
 import me.remag501.bgscore.api.namespace.NamespaceService;
+import me.remag501.bgscore.internal.namespace.NamespaceManager;
 import org.bukkit.NamespacedKey;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
@@ -10,10 +11,10 @@ import org.bukkit.entity.Player;
 
 public class AttributeManager implements AttributeService {
 
-    private final NamespaceService namespaces;
+    private final NamespaceManager namespaceManager;
 
-    public AttributeManager(NamespaceService namespaces) {
-        this.namespaces = namespaces;
+    public AttributeManager(NamespaceManager namespaceManager) {
+        this.namespaceManager = namespaceManager;
     }
 
     @Override
@@ -21,7 +22,7 @@ public class AttributeManager implements AttributeService {
         AttributeInstance instance = player.getAttribute(attribute);
         if (instance == null) return;
 
-        NamespacedKey key = namespaces.key(source);
+        NamespacedKey key = namespaceManager.key(source);
 
         // 1.21.1+ Direct Removal
         instance.removeModifier(key);
@@ -43,6 +44,6 @@ public class AttributeManager implements AttributeService {
         if (instance == null) return;
 
         // One-line removal by key
-        instance.removeModifier(namespaces.key(source));
+        instance.removeModifier(namespaceManager.key(source));
     }
 }

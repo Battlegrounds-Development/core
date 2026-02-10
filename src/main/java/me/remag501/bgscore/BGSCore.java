@@ -6,6 +6,9 @@ import me.remag501.bgscore.api.event.EventService;
 import me.remag501.bgscore.api.namespace.NamespaceService;
 import me.remag501.bgscore.api.task.TaskService;
 import me.remag501.bgscore.internal.ability.AbilityManager;
+import me.remag501.bgscore.internal.combat.AttributeManager;
+import me.remag501.bgscore.internal.combat.CombatManager;
+import me.remag501.bgscore.internal.combat.CombatMathListener;
 import me.remag501.bgscore.internal.event.EventManager;
 import me.remag501.bgscore.internal.namespace.NamespaceManager;
 import me.remag501.bgscore.internal.task.TaskManager;
@@ -19,8 +22,6 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 public class BGSCore extends JavaPlugin {
 
-    // Internal references
-    private HeartbeatService heartbeat;
     private TaskRegistry taskRegistry;
 
     @Override
@@ -33,16 +34,19 @@ public class BGSCore extends JavaPlugin {
         AbilityManager abilityManager = new AbilityManager();
 
         // It needs the logic (ability) and the data (registry)
-        this.heartbeat = new HeartbeatService(abilityManager, taskRegistry);
+        // Internal references
+        HeartbeatService heartbeat = new HeartbeatService(abilityManager, taskRegistry);
 
         // Now 'heartbeat' is fully formed and ready to be injected
-        TaskManager taskManager = new TaskManager(this.heartbeat, taskRegistry);
+        TaskManager taskManager = new TaskManager(heartbeat, taskRegistry);
         EventManager eventManager = new EventManager(eventRegistry);
         CommandManager commandManager = new CommandManager();
         NamespaceManager namespaceManager = new NamespaceManager();
+        AttributeManager attributeManager = new AttributeManager(namespaceManager);
+        CombatManager combatManager = new CombatManager();
 
         // 5. Fire it up
-        this.heartbeat.runTaskTimer(this, 0L, 1L);
+        heartbeat.runTaskTimer(this, 0L, 1L);
 
         // 2. REGISTER SERVICES
         var sm = getServer().getServicesManager();
@@ -52,12 +56,15 @@ public class BGSCore extends JavaPlugin {
         sm.register(CommandService.class, commandManager, this, ServicePriority.Normal);
         sm.register(AbilityService.class, abilityManager, this, ServicePriority.Normal);
         sm.register(NamespaceService.class, namespaceManager, this, ServicePriority.Normal);
+        sm.register(AttributeManager.class, attributeManager, this, ServicePriority.Normal);
+        sm.register(CombatManager.class, combatManager, this, ServicePriority.Normal);
 
         // 3. Setup commands
         getCommand("bgs").setExecutor(commandManager);
         getCommand("bgs").setTabCompleter(commandManager);
 
         getServer().getPluginManager().registerEvents(new GlobalListener(eventRegistry), this);
+        getServer().getPluginManager().registerEvents(new CombatMathListener(combatManager), this);
 
         getLogger().info("BGS Core Engine: Services Registered.");
     }

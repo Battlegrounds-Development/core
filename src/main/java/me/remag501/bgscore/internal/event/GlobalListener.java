@@ -30,7 +30,7 @@ public class GlobalListener implements Listener {
 
     // --- Combat & Damage ---
 
-    @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onDamage(EntityDamageByEntityEvent event) {
         post(event, null); // Global listeners
 
