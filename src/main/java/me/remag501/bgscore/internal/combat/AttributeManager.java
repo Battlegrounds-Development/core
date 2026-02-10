@@ -4,10 +4,14 @@ import me.remag501.bgscore.api.combat.AttributeService;
 import me.remag501.bgscore.api.namespace.NamespaceService;
 import me.remag501.bgscore.internal.namespace.NamespaceManager;
 import org.bukkit.NamespacedKey;
+import org.bukkit.Registry;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.entity.Player;
+
+import java.util.ArrayList;
+import java.util.Objects;
 
 public class AttributeManager implements AttributeService {
 
@@ -46,4 +50,39 @@ public class AttributeManager implements AttributeService {
         // One-line removal by key
         instance.removeModifier(namespaceManager.key(source));
     }
+
+    public void resetSource(Player player, String source) {
+        NamespacedKey key = namespaceManager.key(source);
+
+        // Use the Registry to iterate through every registered attribute in the game
+        Registry.ATTRIBUTE.forEach(attribute -> {
+            AttributeInstance instance = player.getAttribute(attribute);
+            if (instance == null) return;
+
+            // Removes the modifier by its NamespacedKey
+            instance.removeModifier(key);
+        });
+    }
+
+    @Override
+    public void globalReset(Player player) {
+        // Iterate through the modern Registry
+        Registry.ATTRIBUTE.forEach(attribute -> {
+            AttributeInstance instance = player.getAttribute(attribute);
+            if (instance == null) return;
+
+            // Create a copy of the modifiers list to avoid ConcurrentModificationException
+            // while removing them in a loop
+            for (AttributeModifier modifier : new ArrayList<>(instance.getModifiers())) {
+                instance.removeModifier(modifier);
+            }
+        });
+
+        // Optional: Reset health to current max to prevent phantom hearts
+        double maxHealth = Objects.requireNonNull(player.getAttribute(Attribute.MAX_HEALTH)).getValue();
+        if (player.getHealth() > maxHealth) {
+            player.setHealth(maxHealth);
+        }
+    }
+
 }

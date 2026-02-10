@@ -14,6 +14,18 @@ public interface AttributeService {
 
     void removeModifier(Player player, Attribute attribute, String source);
 
+    /**
+     * Removes all modifiers associated with a specific source from all attributes on a player.
+     * @param source The source string (e.g., "perk_bloodied")
+     */
+    void resetSource(Player player, String source);
+
+    /**
+     * Completely wipes all modifiers from a specific source for every attribute.
+     * Useful for data cleanup or full perk resets.
+     */
+    void globalReset(Player player);
+
     // Shorthand helpers for your common logic (1.21.1+ Style)
 
     default void applyDamage(Player player, String source, double amount) {

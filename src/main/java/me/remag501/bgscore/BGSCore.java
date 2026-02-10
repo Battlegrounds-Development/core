@@ -1,6 +1,8 @@
 package me.remag501.bgscore;
 
 import me.remag501.bgscore.api.ability.AbilityService;
+import me.remag501.bgscore.api.combat.AttributeService;
+import me.remag501.bgscore.api.combat.CombatStatsService;
 import me.remag501.bgscore.api.command.CommandService;
 import me.remag501.bgscore.api.event.EventService;
 import me.remag501.bgscore.api.namespace.NamespaceService;
@@ -56,8 +58,8 @@ public class BGSCore extends JavaPlugin {
         sm.register(CommandService.class, commandManager, this, ServicePriority.Normal);
         sm.register(AbilityService.class, abilityManager, this, ServicePriority.Normal);
         sm.register(NamespaceService.class, namespaceManager, this, ServicePriority.Normal);
-        sm.register(AttributeManager.class, attributeManager, this, ServicePriority.Normal);
-        sm.register(CombatManager.class, combatManager, this, ServicePriority.Normal);
+        sm.register(AttributeService.class, attributeManager, this, ServicePriority.Normal);
+        sm.register(CombatStatsService.class, combatManager, this, ServicePriority.Normal);
 
         // 3. Setup commands
         getCommand("bgs").setExecutor(commandManager);
