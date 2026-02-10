@@ -3,9 +3,11 @@ package me.remag501.bgscore;
 import me.remag501.bgscore.api.ability.AbilityService;
 import me.remag501.bgscore.api.command.CommandService;
 import me.remag501.bgscore.api.event.EventService;
+import me.remag501.bgscore.api.namespace.NamespaceService;
 import me.remag501.bgscore.api.task.TaskService;
 import me.remag501.bgscore.internal.ability.AbilityManager;
 import me.remag501.bgscore.internal.event.EventManager;
+import me.remag501.bgscore.internal.namespace.NamespaceManager;
 import me.remag501.bgscore.internal.task.TaskManager;
 import me.remag501.bgscore.internal.event.EventRegistry;
 import me.remag501.bgscore.internal.event.GlobalListener;
@@ -37,6 +39,7 @@ public class BGSCore extends JavaPlugin {
         TaskManager taskManager = new TaskManager(this.heartbeat, taskRegistry);
         EventManager eventManager = new EventManager(eventRegistry);
         CommandManager commandManager = new CommandManager();
+        NamespaceManager namespaceManager = new NamespaceManager();
 
         // 5. Fire it up
         this.heartbeat.runTaskTimer(this, 0L, 1L);
@@ -48,6 +51,7 @@ public class BGSCore extends JavaPlugin {
         sm.register(EventService.class, eventManager, this, ServicePriority.Normal);
         sm.register(CommandService.class, commandManager, this, ServicePriority.Normal);
         sm.register(AbilityService.class, abilityManager, this, ServicePriority.Normal);
+        sm.register(NamespaceService.class, namespaceManager, this, ServicePriority.Normal);
 
         // 3. Setup commands
         getCommand("bgs").setExecutor(commandManager);

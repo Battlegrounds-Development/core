@@ -3,6 +3,7 @@ package me.remag501.bgscore.api;
 import me.remag501.bgscore.api.ability.AbilityService;
 import me.remag501.bgscore.api.command.CommandService;
 import me.remag501.bgscore.api.event.EventService;
+import me.remag501.bgscore.api.namespace.NamespaceService;
 import me.remag501.bgscore.api.task.TaskService;
 import org.bukkit.Bukkit;
 
@@ -41,6 +42,10 @@ public final class BGSApi {
      */
     public static AbilityService ability() {
         return getService(AbilityService.class);
+    }
+
+    public static NamespaceService namespaces() {
+        return getService(NamespaceService.class);
     }
 
 
