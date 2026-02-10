@@ -1,6 +1,8 @@
 package me.remag501.bgscore.api;
 
 import me.remag501.bgscore.api.ability.AbilityService;
+import me.remag501.bgscore.api.combat.AttributeService;
+import me.remag501.bgscore.api.combat.CombatStatsService;
 import me.remag501.bgscore.api.command.CommandService;
 import me.remag501.bgscore.api.event.EventService;
 import me.remag501.bgscore.api.namespace.NamespaceService;
@@ -46,6 +48,14 @@ public final class BGSApi {
 
     public static NamespaceService namespaces() {
         return getService(NamespaceService.class);
+    }
+
+    public static AttributeService attribute() {
+        return getService(AttributeService.class);
+    }
+
+    public static CombatStatsService combat() {
+        return getService(CombatStatsService.class);
     }
 
 
