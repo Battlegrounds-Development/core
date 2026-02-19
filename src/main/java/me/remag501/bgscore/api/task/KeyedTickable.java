@@ -1,4 +1,4 @@
-package me.remag501.bgscore.internal.task;
+package me.remag501.bgscore.api.task;
 
 import java.util.UUID;
 

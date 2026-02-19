@@ -1,11 +1,8 @@
 package me.remag501.bgscore.internal.task;
 
-import me.remag501.bgscore.api.event.EventService;
+import me.remag501.bgscore.api.task.KeyedTickable;
 import me.remag501.bgscore.api.task.TaskService;
-import me.remag501.bgscore.internal.event.EventRegistry;
-import me.remag501.bgscore.api.event.SubscriptionBuilder;
 import org.bukkit.Bukkit;
-import org.bukkit.event.Event;
 
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -127,6 +124,20 @@ public class TaskManager implements TaskService {
      */
     public void stopTask(UUID ownerId, String namespace) {
         this.heartbeat.removeTask(ownerId, namespace);
+    }
+
+    // Add this back to your TaskService implementation
+    @Override
+    public void subscribe(KeyedTickable tickable) {
+        // We just wrap the object into our existing primitive-based method
+        this.subscribe(
+                tickable.getOwnerId(),
+                tickable.getTaskType(),
+                0, // delay
+                1, // interval
+                true, // allowDuplicates
+                (ticks) -> tickable.tick()
+        );
     }
 
 }

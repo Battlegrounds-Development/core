@@ -18,4 +18,6 @@ public interface TaskService {
     void delay(int delayTicks, Runnable logic);
 
     void stopTask(UUID ownerId, String namespace);
+
+    void subscribe(KeyedTickable tickable);
 }

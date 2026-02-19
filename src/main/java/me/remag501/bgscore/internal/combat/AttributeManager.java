@@ -85,4 +85,24 @@ public class AttributeManager implements AttributeService {
         }
     }
 
+    @Override
+    public void applyMaxAbsorption(Player player, String source, double amount) {
+        AttributeInstance instance = player.getAttribute(Attribute.MAX_ABSORPTION);
+        if (instance == null) return;
+
+        NamespacedKey key = namespaceManager.key(source);
+
+        // Always remove existing to prevent stacking duplicates on re-equip
+        instance.removeModifier(key);
+
+        // Use ADD_NUMBER because Absorption base is 0.0
+        AttributeModifier modifier = new AttributeModifier(
+                key,
+                amount,
+                AttributeModifier.Operation.ADD_NUMBER
+        );
+
+        instance.addModifier(modifier);
+    }
+
 }

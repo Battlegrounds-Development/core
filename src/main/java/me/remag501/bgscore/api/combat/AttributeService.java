@@ -26,6 +26,8 @@ public interface AttributeService {
      */
     void globalReset(Player player);
 
+    void applyMaxAbsorption(Player player, String source, double amount);
+
     // Shorthand helpers for your common logic (1.21.1+ Style)
 
     default void applyDamage(Player player, String source, double amount) {

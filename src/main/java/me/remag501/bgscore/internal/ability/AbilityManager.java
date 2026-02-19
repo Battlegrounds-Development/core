@@ -78,6 +78,21 @@ public class AbilityManager implements AbilityService {
     }
 
     @Override
+    public void stopChanneling(UUID p, String id) {
+        AbilityState state = get(p, id);
+        if (state != null) {
+            state.forceStopActive();
+
+            // Optional: Provide immediate feedback to the XP bar
+            Player player = Bukkit.getPlayer(p);
+            if (player != null && id.equals(xpBarOwners.get(p))) {
+                player.setExp(state.getBarProgress());
+            }
+        }
+    }
+
+
+    @Override
     public long getRemainingMillis(UUID p, String id) {
         AbilityState state = get(p, id);
         if (state == null || state.getMode() != AbilityMode.COOLDOWN) return 0;

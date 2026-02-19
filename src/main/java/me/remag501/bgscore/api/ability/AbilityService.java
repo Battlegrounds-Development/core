@@ -15,6 +15,8 @@ public interface AbilityService {
     /** Subtracts time from an active cooldown. */
     void reduceCooldown(UUID player, String id, Duration amount);
 
+    void stopChanneling(UUID player, String id);
+
     boolean isActive(UUID player, String id); // Is it currently "firing"?
 
     /** Gets raw milliseconds remaining. */

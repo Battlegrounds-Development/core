@@ -1,5 +1,6 @@
 package me.remag501.bgscore.internal.task;
 
+import me.remag501.bgscore.api.task.KeyedTickable;
 import org.bukkit.Bukkit;
 
 import java.util.*;

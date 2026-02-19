@@ -134,6 +134,21 @@ public class AbilityState {
         return Math.max(0, Duration.between(Instant.now(), cooldownEndTime).toMillis());
     }
 
+    public void forceStopActive() {
+        if (mode == AbilityMode.COOLDOWN && isActive()) {
+            Instant now = Instant.now();
+            // Calculate how much time was left in the "active" phase
+            Duration remainingActive = Duration.between(now, activeEndTime);
+
+            // End the active phase now
+            this.activeEndTime = now;
+
+            // Pull the cooldown end time forward so the player doesn't
+            // wait for the "unused" active time PLUS the cooldown.
+            this.cooldownEndTime = this.cooldownEndTime.minus(remainingActive);
+        }
+    }
+
     public double getCurrentCharge() { return currentCharge; }
     public double getMaxCharge() { return maxCharge; }
     public int getAvailableStacks() { return currentStacks; }

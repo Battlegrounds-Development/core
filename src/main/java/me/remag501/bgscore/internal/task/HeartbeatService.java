@@ -1,5 +1,6 @@
 package me.remag501.bgscore.internal.task;
 
+import me.remag501.bgscore.api.task.KeyedTickable;
 import me.remag501.bgscore.internal.ability.AbilityManager;
 import org.bukkit.Bukkit;
 import org.bukkit.scheduler.BukkitRunnable;
