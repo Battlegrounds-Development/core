@@ -34,4 +34,4 @@ jobs:
           git subtree split --prefix=${{ env.API_SOURCE_PATH }} -b api-export
           
           # The secret itself is still called from GitHub for security
-          git push https://${{ secrets.API_SYNC_TOKEN }}@github.com/${{ env.DEST_REPO }}.git api-export:${{ env.DEST_BRANCH }} --force
+          git push https://x-access-token:${{ secrets.API_SYNC_TOKEN }}@github.com/${{ env.DEST_REPO }}.git api-export:${{ env.DEST_BRANCH }} --force
