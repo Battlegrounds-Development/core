@@ -1,6 +1,7 @@
 name: BGSCore
 version: '1.0-SNAPSHOT'
-main: me.remag501.bgscore.BGSCore
+
+main: me.remag501.core.CorePlugin
 api-version: '1.21'
 
 commands:
