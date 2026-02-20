@@ -12,6 +12,7 @@
     <name>bgscore</name>
 
     <properties>
+        <plugin.name>BGSCore</plugin.name>
         <java.version>21</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
