@@ -19,6 +19,7 @@ import me.remag501.core.internal.event.GlobalListener;
 import me.remag501.core.internal.command.CommandManager;
 import me.remag501.core.internal.task.HeartbeatService;
 import me.remag501.core.internal.task.TaskRegistry;
+import me.remag501.core.internal.weapon.WeaponManager;
 import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -46,6 +47,7 @@ public class CorePlugin extends JavaPlugin {
         NamespaceManager namespaceManager = new NamespaceManager();
         AttributeManager attributeManager = new AttributeManager(namespaceManager);
         CombatManager combatManager = new CombatManager();
+        WeaponManager weaponManager = new WeaponManager(this, taskManager);
 
         // 5. Fire it up
         heartbeat.runTaskTimer(this, 0L, 1L);

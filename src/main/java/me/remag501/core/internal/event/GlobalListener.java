@@ -7,12 +7,11 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
-import org.bukkit.event.entity.EntityDamageByEntityEvent;
-import org.bukkit.event.entity.EntityDamageEvent;
-import org.bukkit.event.entity.EntityDeathEvent;
-import org.bukkit.event.entity.EntityPickupItemEvent;
+import org.bukkit.event.entity.*;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.*;
+import org.bukkit.event.world.WorldLoadEvent;
+import org.bukkit.event.world.WorldUnloadEvent;
 
 import java.util.UUID;
 
@@ -140,6 +139,81 @@ public class GlobalListener implements Listener {
 
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
     public void onBlockBreak(BlockBreakEvent event) {
+        post(event, event.getPlayer().getUniqueId());
+    }
+
+    @EventHandler(priority = EventPriority.NORMAL)
+    public void onWorldLoad(WorldLoadEvent event) {
+        post(event, null);
+    }
+    @EventHandler(priority = EventPriority.NORMAL)
+    public void onWorldUnload(WorldUnloadEvent event) {
+        post(event, null);
+    }
+
+    @EventHandler
+    public void onChat(AsyncPlayerChatEvent event) {
+        post(event, event.getPlayer().getUniqueId());
+    }
+
+    @EventHandler
+    public void onCommand(PlayerCommandPreprocessEvent event) {
+        post(event, event.getPlayer().getUniqueId());
+    }
+
+    @EventHandler
+    public void onTeleport(PlayerTeleportEvent event) {
+        post(event, event.getPlayer().getUniqueId());
+    }
+
+    @EventHandler
+    public void onRespawn(PlayerRespawnEvent event) {
+        post(event, event.getPlayer().getUniqueId());
+    }
+
+    @EventHandler
+    public void onLevelChange(PlayerLevelChangeEvent event) {
+        post(event, event.getPlayer().getUniqueId());
+    }
+
+    @EventHandler
+    public void onExpChange(PlayerExpChangeEvent event) {
+        post(event, event.getPlayer().getUniqueId());
+    }
+
+    @EventHandler
+    public void onFoodLevelChange(FoodLevelChangeEvent event) {
+        if (event.getEntity() instanceof Player player) {
+            post(event, player.getUniqueId());
+        }
+    }
+
+    @EventHandler
+    public void onPotionEffect(EntityPotionEffectEvent event) {
+        if (event.getEntity() instanceof Player player) {
+            post(event, player.getUniqueId());
+        }
+    }
+
+    @EventHandler
+    public void onRegainHealth(EntityRegainHealthEvent event) {
+        if (event.getEntity() instanceof Player player) {
+            post(event, player.getUniqueId());
+        }
+    }
+
+    @EventHandler
+    public void onHotbarSwitch(PlayerItemHeldEvent event) {
+        post(event, event.getPlayer().getUniqueId());
+    }
+
+    @EventHandler
+    public void onSneak(PlayerToggleSneakEvent event) {
+        post(event, event.getPlayer().getUniqueId());
+    }
+
+    @EventHandler
+    public void onGlide(PlayerToggleFlightEvent event) {
         post(event, event.getPlayer().getUniqueId());
     }
 
