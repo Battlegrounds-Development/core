@@ -2,6 +2,8 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [2.1.0](https://github.com/Battlegrounds-Development/core/compare/v2.0.7...v2.1.0) (2026-05-04)
+
 ## [2.0.7](https://github.com/Battlegrounds-Development/core/compare/v2.0.6...v2.0.7) (2026-03-27)
 
 ### [2.0.6](https://github.com/Battlegrounds-Development/core/compare/v2.0.5...v2.0.6) (2026-02-21)
