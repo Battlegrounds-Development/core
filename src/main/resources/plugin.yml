@@ -8,3 +8,6 @@ commands:
   bgs:
     description: Main command for the BGS Suite.
     usage: /bgs <subcommand>
+
+depend:
+  - Oraxen

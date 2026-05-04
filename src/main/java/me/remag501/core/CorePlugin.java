@@ -1,11 +1,13 @@
 package me.remag501.core;
 
+import io.th0rgal.oraxen.mechanics.MechanicsManager;
 import me.remag501.core.api.ability.AbilityService;
 import me.remag501.core.api.combat.AttributeService;
 import me.remag501.core.api.combat.CombatStatsService;
 import me.remag501.core.api.command.CommandService;
 import me.remag501.core.api.event.EventService;
 import me.remag501.core.api.namespace.NamespaceService;
+import me.remag501.core.api.oraxen.OraxenService;
 import me.remag501.core.api.task.TaskService;
 import me.remag501.core.internal.ability.AbilityManager;
 import me.remag501.core.internal.combat.AttributeManager;
@@ -13,6 +15,8 @@ import me.remag501.core.internal.combat.CombatManager;
 import me.remag501.core.internal.combat.CombatMathListener;
 import me.remag501.core.internal.event.EventManager;
 import me.remag501.core.internal.namespace.NamespaceManager;
+import me.remag501.core.internal.oraxen.BgsMechanicFactory;
+import me.remag501.core.internal.oraxen.OraxenManager;
 import me.remag501.core.internal.task.TaskManager;
 import me.remag501.core.internal.event.EventRegistry;
 import me.remag501.core.internal.event.GlobalListener;
@@ -20,6 +24,7 @@ import me.remag501.core.internal.command.CommandManager;
 import me.remag501.core.internal.task.HeartbeatService;
 import me.remag501.core.internal.task.TaskRegistry;
 import me.remag501.core.internal.weapon.WeaponManager;
+import org.bukkit.Bukkit;
 import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -48,9 +53,29 @@ public class CorePlugin extends JavaPlugin {
         AttributeManager attributeManager = new AttributeManager(namespaceManager);
         CombatManager combatManager = new CombatManager();
         WeaponManager weaponManager = new WeaponManager(this, taskManager);
+        OraxenManager oraxenManager = new OraxenManager();
 
-        // 5. Fire it up
+        // Fire it up
         heartbeat.runTaskTimer(this, 0L, 1L);
+
+        // Register oraxen mechanic factory
+        MechanicsManager.registerMechanicFactory("bgs", new BgsMechanicFactory("bgs"), true);
+
+        // Using a lambda for a clean listener registration
+        Bukkit.getPluginManager().registerEvents(new org.bukkit.event.Listener() {
+            @org.bukkit.event.EventHandler
+            public void onMechanicRegister(io.th0rgal.oraxen.api.events.OraxenNativeMechanicsRegisteredEvent event) {
+                // "bgs" is the key used in Mechanics: in your YAML
+                io.th0rgal.oraxen.mechanics.MechanicsManager.registerMechanicFactory(
+                        "bgs",
+                        new BgsMechanicFactory("bgs"),
+                        true
+                );
+                // Important: Tell Oraxen to reload items so the new mechanic is applied to them
+                io.th0rgal.oraxen.api.OraxenItems.loadItems();
+            }
+        }, this);
+
 
         // 2. REGISTER SERVICES
         var sm = getServer().getServicesManager();
@@ -62,6 +87,7 @@ public class CorePlugin extends JavaPlugin {
         sm.register(NamespaceService.class, namespaceManager, this, ServicePriority.Normal);
         sm.register(AttributeService.class, attributeManager, this, ServicePriority.Normal);
         sm.register(CombatStatsService.class, combatManager, this, ServicePriority.Normal);
+        sm.register(OraxenService.class, oraxenManager, this, ServicePriority.Normal);
 
         // 3. Setup commands
         getCommand("bgs").setExecutor(commandManager);
