@@ -36,6 +36,7 @@ import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.player.PlayerToggleFlightEvent;
 import org.bukkit.event.player.PlayerToggleSneakEvent;
 import org.bukkit.event.player.PlayerToggleSprintEvent;
+import org.bukkit.event.server.PluginDisableEvent;
 import org.bukkit.event.world.WorldLoadEvent;
 import org.bukkit.event.world.WorldUnloadEvent;
 
@@ -252,4 +253,11 @@ public class GlobalListener implements Listener {
         }
     }
 
+    // --- Lifecycle ---
+
+    /** Drops a plugin's subscriptions when it disables, so handlers from an unloaded plugin never run. */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onPluginDisable(PluginDisableEvent event) {
+        eventRegistry.unregisterPlugin(event.getPlugin());
+    }
 }

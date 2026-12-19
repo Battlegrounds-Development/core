@@ -1,10 +1,12 @@
 package me.remag501.core.internal.event;
 
 import org.bukkit.event.Event;
+import org.bukkit.plugin.Plugin;
 
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -91,7 +93,9 @@ public class EventRegistry {
         try {
             sub.execute(event);
         } catch (RuntimeException | LinkageError e) {
+            Plugin plugin = sub.getPlugin();
             logger.log(Level.SEVERE, "Event subscription '" + sub.getNamespace() + "'"
+                    + (plugin != null ? " from " + plugin.getName() : "")
                     + " failed while handling " + event.getEventName(), e);
         }
     }
@@ -103,5 +107,16 @@ public class EventRegistry {
                     subs.remove(namespace);
                     return subs.isEmpty() ? null : subs;
                 }));
+    }
+
+    /** Removes every subscription whose handler belongs to {@code plugin} (called when that plugin disables). */
+    public void unregisterPlugin(Plugin plugin) {
+        Predicate<Subscription<?>> ownedByPlugin = sub -> Objects.equals(sub.getPlugin(), plugin);
+
+        globalRegistry.values().forEach(subs -> subs.removeIf(ownedByPlugin));
+        scopedRegistry.values().forEach(playerMap -> playerMap.values().removeIf(subs -> {
+            subs.values().removeIf(ownedByPlugin);
+            return subs.isEmpty();
+        }));
     }
 }

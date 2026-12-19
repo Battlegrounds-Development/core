@@ -139,4 +139,24 @@ class GlobalListenerTest {
 
         assertEquals(0, scoped.get());
     }
+
+    @Test
+    void disablingAPluginDropsOnlyItsSubscriptions() {
+        Plugin other = MockBukkit.createMockPlugin("Other");
+        Plugin disabled = MockBukkit.createMockPlugin("Disabled");
+        AtomicInteger kept = new AtomicInteger();
+        AtomicInteger dropped = new AtomicInteger();
+        registry.register(PlayerToggleFlightEvent.class, new Subscription<PlayerToggleFlightEvent>(
+                List.of(), e -> kept.incrementAndGet(), attacker.getUniqueId(), "kept", other));
+        registry.register(PlayerToggleFlightEvent.class, new Subscription<PlayerToggleFlightEvent>(
+                List.of(), e -> dropped.incrementAndGet(), attacker.getUniqueId(), "scoped", disabled));
+        registry.register(PlayerToggleFlightEvent.class, new Subscription<PlayerToggleFlightEvent>(
+                List.of(), e -> dropped.incrementAndGet(), null, "global", disabled));
+
+        server.getPluginManager().disablePlugin(disabled);
+        server.getPluginManager().callEvent(new PlayerToggleFlightEvent(attacker, true));
+
+        assertEquals(1, kept.get());
+        assertEquals(0, dropped.get());
+    }
 }
