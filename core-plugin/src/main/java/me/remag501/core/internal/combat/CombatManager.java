@@ -4,7 +4,10 @@ import me.remag501.core.api.combat.CombatStatsService;
 import me.remag501.core.api.combat.TargetCategory;
 import me.remag501.core.api.combat.WeaponType;
 
-import java.util.*;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class CombatManager implements CombatStatsService {
@@ -66,25 +69,41 @@ public class CombatManager implements CombatStatsService {
 
     // --- THE CALCULATOR ---
 
+    /**
+     * API entry point. {@code target} is used for both the attacker's target-damage mods and the victim's
+     * source-defense mods; the Core's own damage listener uses
+     * {@link #calculateFinalDamage(UUID, UUID, float, WeaponType, TargetCategory, TargetCategory)} instead.
+     */
     @Override
     public float calculateFinalDamage(UUID attackerId, UUID victimId, float baseDamage, WeaponType weapon, TargetCategory target) {
+        return calculateFinalDamage(attackerId, victimId, baseDamage, weapon, target, target);
+    }
+
+    /**
+     * @param victimCategory   what was hit; matched against the attacker's target-damage mods
+     * @param attackerCategory what hit it; matched against the victim's source-defense mods
+     */
+    public float calculateFinalDamage(UUID attackerId, UUID victimId, float baseDamage, WeaponType weapon,
+                                      TargetCategory victimCategory, TargetCategory attackerCategory) {
         float multiplier = 1.0f;
 
         // 1. Attacker Axis: Weapon (e.g., Swords) & Target (e.g., Zombies)
-        multiplier *= getStackedMultiplier(weaponDamageMods, attackerId, weapon);
-        multiplier *= getStackedMultiplier(targetDamageMods, attackerId, target);
+        multiplier *= getStackedMultiplier(weaponDamageMods, attackerId, weapon, WeaponType.ALL);
+        multiplier *= getStackedMultiplier(targetDamageMods, attackerId, victimCategory, TargetCategory.ALL);
 
         // 2. Victim Axis: Weapon Defense (e.g., vs Maces) & Source Defense (e.g., vs Players)
-        multiplier *= getStackedMultiplier(weaponDefenseMods, victimId, weapon);
-        multiplier *= getStackedMultiplier(sourceDefenseMods, victimId, target); // Target here is the Attacker's Category
+        multiplier *= getStackedMultiplier(weaponDefenseMods, victimId, weapon, WeaponType.ALL);
+        multiplier *= getStackedMultiplier(sourceDefenseMods, victimId, attackerCategory, TargetCategory.ALL);
 
         return baseDamage * multiplier;
     }
 
     /**
      * Iterates through all registered sources (Perks, Armor, etc.) and multiplies them together.
+     * Each source contributes its multiplier for {@code type}, or its {@code all} multiplier if it has none.
      */
-    private <T extends Enum<T>> float getStackedMultiplier(Map<UUID, Map<String, Map<T, Float>>> storage, UUID player, T type) {
+    private <T extends Enum<T>> float getStackedMultiplier(Map<UUID, Map<String, Map<T, Float>>> storage, UUID player,
+                                                           T type, T all) {
         Map<String, Map<T, Float>> playerMods = storage.get(player);
         if (playerMods == null) return 1.0f;
 
@@ -92,10 +111,7 @@ public class CombatManager implements CombatStatsService {
         for (Map<T, Float> sourceMap : playerMods.values()) {
             // Check specific type first, then fallback to ALL
             Float val = sourceMap.get(type);
-            if (val == null) val = sourceMap.getOrDefault(null, 1.0f); // EnumMap uses null for ALL usually, or we can use a specific constant
-
-            // Note: If you use ALL as a specific enum entry:
-            // val = sourceMap.getOrDefault(type, sourceMap.getOrDefault(WeaponType.ALL, 1.0f));
+            if (val == null) val = sourceMap.getOrDefault(all, 1.0f);
 
             total *= val;
         }
