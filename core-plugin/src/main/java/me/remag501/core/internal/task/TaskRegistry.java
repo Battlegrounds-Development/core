@@ -3,14 +3,23 @@ package me.remag501.core.internal.task;
 import me.remag501.core.api.task.KeyedTickable;
 import org.bukkit.Bukkit;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.Queue;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.ConcurrentNavigableMap;
+import java.util.concurrent.ConcurrentSkipListMap;
 
 public class TaskRegistry {
 
     // Storage using the composite String key: "UUID:Type-Random"
     private final Map<String, KeyedTickable> activeTasks = new ConcurrentHashMap<>();
-    private final Map<Long, List<Runnable>> delayedTasks = new ConcurrentHashMap<>();
+    // Target tick -> tasks, sorted so every overdue tick can be drained at once
+    private final ConcurrentNavigableMap<Long, Queue<Runnable>> delayedTasks = new ConcurrentSkipListMap<>();
 
     public void register(KeyedTickable task) {
         activeTasks.put(task.getFullKey(), task);
@@ -31,14 +40,24 @@ public class TaskRegistry {
 
     public void scheduleDelayed(int delayTicks, Runnable logic) {
         // Current Tick + Delay = Target Tick
-        long targetTick = Bukkit.getCurrentTick() + delayTicks;
+        long targetTick = Bukkit.getCurrentTick() + (long) delayTicks;
 
-        delayedTasks.computeIfAbsent(targetTick, k -> new ArrayList<>()).add(logic);
+        delayedTasks.computeIfAbsent(targetTick, k -> new ConcurrentLinkedQueue<>()).add(logic);
     }
 
+    /**
+     * Removes and returns every delayed task due at or before {@code currentTick}, in tick order.
+     * Includes overdue ticks, e.g. a delay of 0 scheduled after this tick's heartbeat already ran.
+     */
     public List<Runnable> pollDelayedTasks(long currentTick) {
-        // If we have tasks for this exact tick, grab them and remove from map
-        return delayedTasks.remove(currentTick);
+        List<Runnable> due = new ArrayList<>();
+        Map.Entry<Long, Queue<Runnable>> entry;
+        while ((entry = delayedTasks.firstEntry()) != null && entry.getKey() <= currentTick) {
+            if (delayedTasks.remove(entry.getKey(), entry.getValue())) {
+                due.addAll(entry.getValue());
+            }
+        }
+        return due;
     }
 
     /**
