@@ -1,0 +1,19 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  packages: read
+  pull-requests: write
+  checks: write
+
+jobs:
+  ci:
+    uses: Battlegrounds-Development/build-logic/.github/workflows/ci.yml@v2
+    secrets: inherit
+    with:
+      jar-glob: core-plugin/build/libs/BGSCore-*.jar

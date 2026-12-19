@@ -1,5 +1,5 @@
-name: ${project.name}
-version: ${project.version}
+name: BGSCore
+version: '${version}'
 
 main: me.remag501.core.CorePlugin
 api-version: '1.21'
