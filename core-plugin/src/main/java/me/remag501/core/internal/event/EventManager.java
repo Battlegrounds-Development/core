@@ -25,7 +25,8 @@ public class EventManager implements EventService {
      */
     public <T extends Event> SubscriptionBuilder<T> subscribe(Class<T> eventClass) {
         Bukkit.getLogger().info("[BGSCore] #Core-Bus# Registering new sub for: " + eventClass.getSimpleName());
-        return new SubscriptionBuilder<>(eventRegistry, eventClass);
+        return new SubscriptionBuilder<>(eventClass, spec -> eventRegistry.register(spec.eventClass(),
+                new Subscription<>(spec.filters(), spec.handler(), spec.ownerId(), spec.namespace())));
     }
 
     // --- Unregistration & Management ---

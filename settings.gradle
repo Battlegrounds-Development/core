@@ -1,0 +1,18 @@
+// BGS convention plugins come from GitHub Packages (token needed even for public packages).
+// CI provides GITHUB_ACTOR/GITHUB_TOKEN; locally set gpr.user/gpr.key in ~/.gradle/gradle.properties.
+pluginManagement {
+    repositories {
+        maven {
+            url = uri("https://maven.pkg.github.com/Battlegrounds-Development/build-logic")
+            credentials {
+                username = providers.environmentVariable("GITHUB_ACTOR").orElse(providers.gradleProperty("gpr.user")).getOrElse("bgs")
+                password = providers.environmentVariable("GITHUB_TOKEN").orElse(providers.gradleProperty("gpr.key")).getOrNull()
+            }
+        }
+        gradlePluginPortal()
+    }
+}
+
+rootProject.name = "core"
+
+include "core-api", "core-plugin"
