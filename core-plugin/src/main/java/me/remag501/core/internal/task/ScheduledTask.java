@@ -2,6 +2,7 @@ package me.remag501.core.internal.task;
 
 import me.remag501.core.api.task.KeyedTickable;
 import org.bukkit.Bukkit;
+import org.bukkit.plugin.Plugin;
 
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -18,15 +19,18 @@ final class ScheduledTask implements KeyedTickable {
     private final int interval;
     private final long startTick;
     private final Predicate<Integer> logic;
+    private final Plugin plugin; // Plugin that scheduled the task, or null if unknown
     private int elapsed = 0;
 
-    ScheduledTask(UUID ownerId, String category, String taskType, int delay, int interval, Predicate<Integer> logic) {
+    ScheduledTask(UUID ownerId, String category, String taskType, int delay, int interval,
+                  Predicate<Integer> logic, Plugin plugin) {
         this.ownerId = ownerId;
         this.category = category;
         this.taskType = taskType;
         this.interval = Math.max(1, interval); // Safety check for modulo logic
         this.startTick = Bukkit.getCurrentTick() + delay;
         this.logic = logic;
+        this.plugin = plugin;
     }
 
     @Override public UUID getOwnerId() { return ownerId; }
@@ -35,8 +39,7 @@ final class ScheduledTask implements KeyedTickable {
     /** The category passed to {@code subscribe}, without any duplicate suffix. */
     String getCategory() { return category; }
 
-    /** The task logic; its class tells which plugin scheduled the task. */
-    Object getLogic() { return logic; }
+    Plugin getPlugin() { return plugin; }
 
     @Override
     public boolean tick() {

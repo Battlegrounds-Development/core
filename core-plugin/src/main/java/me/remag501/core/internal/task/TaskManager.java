@@ -38,6 +38,15 @@ public class TaskManager implements TaskService {
      * @param logic           The task logic. Returns true to terminate the task, false to continue.
      */
     public void subscribe(UUID ownerId, String category, int delay, int interval, boolean allowDuplicates, Predicate<Integer> logic) {
+        schedule(ownerId, category, delay, interval, allowDuplicates, logic, logic);
+    }
+
+    /**
+     * @param source the plugin-supplied object ({@code logic} or a {@link KeyedTickable}); its class
+     *               loader identifies the plugin whose disable should cancel this task.
+     */
+    private void schedule(UUID ownerId, String category, int delay, int interval, boolean allowDuplicates,
+                          Predicate<Integer> logic, Object source) {
         String taskName;
 
         if (allowDuplicates) {
@@ -51,7 +60,8 @@ public class TaskManager implements TaskService {
             }
         }
 
-        this.heartbeat.addTask(new ScheduledTask(ownerId, category, taskName, delay, interval, logic));
+        this.heartbeat.addTask(new ScheduledTask(ownerId, category, taskName, delay, interval, logic,
+                TaskRegistry.providingPlugin(source)));
     }
 
     /**
@@ -103,13 +113,14 @@ public class TaskManager implements TaskService {
     @Override
     public void subscribe(KeyedTickable tickable) {
         // We just wrap the object into our existing primitive-based method
-        this.subscribe(
+        this.schedule(
                 tickable.getOwnerId(),
                 tickable.getTaskType(),
                 0, // delay
                 1, // interval
                 true, // allowDuplicates
-                (ticks) -> tickable.tick()
+                (ticks) -> tickable.tick(),
+                tickable
         );
     }
 

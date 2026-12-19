@@ -2,11 +2,14 @@ package me.remag501.core.internal.task;
 
 import me.remag501.core.api.task.KeyedTickable;
 import org.bukkit.Bukkit;
+import org.bukkit.plugin.Plugin;
+import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Queue;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -19,7 +22,9 @@ public class TaskRegistry {
     // Storage using the composite String key: "UUID:Type-Random"
     private final Map<String, KeyedTickable> activeTasks = new ConcurrentHashMap<>();
     // Target tick -> tasks, sorted so every overdue tick can be drained at once
-    private final ConcurrentNavigableMap<Long, Queue<Runnable>> delayedTasks = new ConcurrentSkipListMap<>();
+    private final ConcurrentNavigableMap<Long, Queue<DelayedTask>> delayedTasks = new ConcurrentSkipListMap<>();
+
+    private record DelayedTask(Runnable logic, Plugin plugin) { }
 
     public void register(KeyedTickable task) {
         activeTasks.put(task.getFullKey(), task);
@@ -38,10 +43,14 @@ public class TaskRegistry {
     }
 
     public void scheduleDelayed(int delayTicks, Runnable logic) {
+        scheduleDelayed(delayTicks, logic, providingPlugin(logic));
+    }
+
+    void scheduleDelayed(int delayTicks, Runnable logic, Plugin plugin) {
         // Current Tick + Delay = Target Tick
         long targetTick = Bukkit.getCurrentTick() + (long) delayTicks;
 
-        delayedTasks.computeIfAbsent(targetTick, k -> new ConcurrentLinkedQueue<>()).add(logic);
+        delayedTasks.computeIfAbsent(targetTick, k -> new ConcurrentLinkedQueue<>()).add(new DelayedTask(logic, plugin));
     }
 
     /**
@@ -50,10 +59,10 @@ public class TaskRegistry {
      */
     public List<Runnable> pollDelayedTasks(long currentTick) {
         List<Runnable> due = new ArrayList<>();
-        Map.Entry<Long, Queue<Runnable>> entry;
+        Map.Entry<Long, Queue<DelayedTask>> entry;
         while ((entry = delayedTasks.firstEntry()) != null && entry.getKey() <= currentTick) {
             if (delayedTasks.remove(entry.getKey(), entry.getValue())) {
-                due.addAll(entry.getValue());
+                entry.getValue().forEach(task -> due.add(task.logic()));
             }
         }
         return due;
@@ -91,4 +100,19 @@ public class TaskRegistry {
         return category.equals(taskCategory);
     }
 
+    /** Cancels every task and delayed task scheduled by {@code plugin} (called when that plugin disables). */
+    public void unregisterPlugin(Plugin plugin) {
+        activeTasks.values().removeIf(task ->
+                task instanceof ScheduledTask scheduled && Objects.equals(scheduled.getPlugin(), plugin));
+        delayedTasks.values().forEach(queue -> queue.removeIf(task -> Objects.equals(task.plugin(), plugin)));
+    }
+
+    /** The plugin whose class loader defined {@code source}'s class (lambdas included), or null outside a plugin. */
+    static Plugin providingPlugin(Object source) {
+        try {
+            return JavaPlugin.getProvidingPlugin(source.getClass());
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
 }

@@ -1,6 +1,7 @@
 package me.remag501.core.internal.task;
 
 import org.bukkit.Bukkit;
+import org.bukkit.plugin.Plugin;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -104,6 +105,25 @@ class TaskRegistryTest {
         tasks.stopTask(owner, "general");
 
         assertTrue(registry.hasTask(other, "general"));
+    }
+
+    @Test
+    void disablingAPluginCancelsOnlyItsTasks() {
+        Plugin other = MockBukkit.createMockPlugin("Other");
+        Plugin disabled = MockBukkit.createMockPlugin("Disabled");
+        Bukkit.getPluginManager().registerEvents(new TaskCleanupListener(registry), other);
+        UUID owner = UUID.randomUUID();
+        registry.register(new ScheduledTask(owner, "kept", "kept", 0, 1, t -> false, other));
+        registry.register(new ScheduledTask(owner, "gone", "gone", 0, 1, t -> false, disabled));
+        Runnable keptDelayed = () -> { };
+        registry.scheduleDelayed(1, keptDelayed, other);
+        registry.scheduleDelayed(1, () -> { }, disabled);
+
+        Bukkit.getPluginManager().disablePlugin(disabled);
+
+        assertTrue(registry.hasTask(owner, "kept"));
+        assertFalse(registry.hasTask(owner, "gone"));
+        assertEquals(List.of(keptDelayed), registry.pollDelayedTasks(Bukkit.getCurrentTick() + 1));
     }
 }
 
