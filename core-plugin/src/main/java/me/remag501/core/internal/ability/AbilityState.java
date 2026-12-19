@@ -96,13 +96,17 @@ public class AbilityState {
                     yield (totalWait == 0) ? 0.0 : (double) remaining / totalWait;
                 }
             }
-            case ULTIMATE -> currentCharge / maxCharge;
+            case ULTIMATE -> maxCharge > 0 ? currentCharge / maxCharge : 0.0;
             case STACKS -> {
                 if (currentStacks >= maxStacks) yield 1.0;
+                long refillMillis = refillDuration.toMillis();
+                if (refillMillis <= 0) yield 1.0;
                 long elapsed = Duration.between(lastRefillTime, Instant.now()).toMillis();
-                yield (double) elapsed / refillDuration.toMillis();
+                yield (double) elapsed / refillMillis;
             }
         };
+        // Player#setExp rejects NaN and values outside 0..1
+        if (Double.isNaN(progress)) return 0.0f;
         return (float) Math.min(0.99f, Math.max(0.0f, progress));
     }
 
