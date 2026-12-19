@@ -1,20 +1,82 @@
 # BGSCore
 
-Shared services (events, tasks, commands, abilities, combat stats, namespaces, Oraxen) for the Battlegrounds plugins.
+[![CI](https://github.com/Battlegrounds-Development/core/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Battlegrounds-Development/core/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/Battlegrounds-Development/core?sort=semver&display_name=tag)](https://github.com/Battlegrounds-Development/core/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/Battlegrounds-Development/core/total)](https://github.com/Battlegrounds-Development/core/releases)
+![Paper](https://img.shields.io/badge/Paper-1.21.8-blue)
+![Java](https://img.shields.io/badge/Java-21-orange)
 
-| Module | Output | Consumers |
-|---|---|---|
-| `core-api` | `me.remag501:core-api` on GitHub Packages | plugins: `compileOnly "me.remag501:core-api:<version>"` |
-| `core-plugin` | `BGSCore-<version>.jar` on GitHub Releases | the server (`plugins/`), needs Oraxen |
+Shared services (events, tasks, commands, abilities, combat stats, namespaces, Oraxen items) for every Battlegrounds plugin. Every BGS plugin requires it.
 
-Plugins only compile against `core-api`; `BGSCore.jar` bundles the API at runtime, so plugins must `depend: [BGSCore]`.
+## Download
 
-## Build
+**[⬇ Download the latest release](https://github.com/Battlegrounds-Development/core/releases/latest)**: grab `BGSCore-<version>.jar` from the release's Assets.
 
-```bash
-./gradlew build          # needs GitHub Packages access for the BGS convention plugin, see build-logic/docs/gradle-conventions.md
+- Release candidates (`-rc.N`) are pre-releases on the [Releases page](https://github.com/Battlegrounds-Development/core/releases).
+- Every pull request's CI run attaches a test jar; the link is in the PR's "BGS CI" comment.
+- Release jars carry build provenance. Verify with `gh attestation verify BGSCore-<version>.jar -R Battlegrounds-Development/core`.
+
+## Requirements
+
+| | Version |
+|---|---|
+| Server | Paper 1.21.8 |
+| Java | 21 |
+| [Oraxen](https://oraxen.com) | 1.205+ |
+
+## Installation
+
+1. Install Oraxen.
+2. Drop `BGSCore-<version>.jar` into `plugins/` and restart. Install BGSCore before any other BGS plugin.
+
+## Commands
+
+| Command | Description |
+|---|---|
+| `/bgs <subcommand>` | Main command for the BGS suite; plugins register their own subcommands |
+
+## For plugin developers
+
+Compile against the API only. `BGSCore.jar` provides it at runtime.
+
+```groovy
+dependencies {
+    compileOnly "me.remag501:core-api:1.0.0"
+}
 ```
 
-## Release
+and in `plugin.yml`:
 
-Tag `vX.Y.Z` (or `vX.Y.Z-rc.N`) on `main`. CI creates the GitHub Release with `BGSCore-X.Y.Z.jar` and publishes `core-api` X.Y.Z to GitHub Packages.
+```yaml
+depend: [BGSCore]
+```
+
+Entry point: `me.remag501.core.api.BGSApi` (`tasks()`, `events()`, `commands()`, `namespaces()`, `ability()`, ...). `core-api` is published to GitHub Packages with sources and javadoc jars.
+
+## Project layout
+
+| Module | Output |
+|---|---|
+| `core-api` | `me.remag501:core-api`, published to GitHub Packages |
+| `core-plugin` | `BGSCore-<version>.jar`, attached to GitHub Releases; bundles `core-api` |
+
+## Building from source
+
+```bash
+export GITHUB_TOKEN=$(gh auth token)   # GitHub Packages needs a token with read:packages, even for public packages
+./gradlew build                        # core-plugin/build/libs/BGSCore-*.jar
+```
+
+Uses the shared [BGS Gradle conventions](https://github.com/Battlegrounds-Development/build-logic/blob/main/docs/gradle-conventions.md).
+
+## Releasing
+
+Versions come only from git tags (SemVer). Bump MAJOR only for breaking `core-api` changes.
+
+```bash
+git tag v1.1.0 && git push origin v1.1.0        # or v1.1.0-rc.1
+```
+
+CI attaches `BGSCore-1.1.0.jar` to a GitHub Release, publishes `me.remag501:core-api:1.1.0`, and attests provenance.
+
+> Versions restarted at 1.0.0 with the move to Gradle. Older `v2.x` tags came from the previous Maven pipeline.

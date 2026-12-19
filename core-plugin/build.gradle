@@ -1,6 +1,6 @@
 // The BGSCore server plugin. Bundles core-api so dependent plugins get it at runtime.
 plugins {
-    id "me.remag501.bgs.paper-plugin" version "2.0.0"
+    id "me.remag501.bgs.paper-plugin" version "2.1.0"
 }
 
 repositories {
