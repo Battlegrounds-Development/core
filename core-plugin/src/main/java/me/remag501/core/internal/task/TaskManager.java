@@ -2,7 +2,6 @@ package me.remag501.core.internal.task;
 
 import me.remag501.core.api.task.KeyedTickable;
 import me.remag501.core.api.task.TaskService;
-import org.bukkit.Bukkit;
 
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -29,7 +28,8 @@ public class TaskManager implements TaskService {
 
     /**
      * The primary task registration method.
-     * * @param ownerId         The UUID of the player or object owning this task.
+     *
+     * @param ownerId         The UUID of the player or object owning this task.
      * @param category        The unique identifier for this task type (e.g., "infernus-trail").
      * @param delay           How many ticks to wait before the first execution.
      * @param interval        Ticks between each subsequent execution.
@@ -37,17 +37,21 @@ public class TaskManager implements TaskService {
      * If false, removes any existing task with the same ownerId and category.
      * @param logic           The task logic. Returns true to terminate the task, false to continue.
      */
-    /**
-     * The primary task registration method.
-     */
     public void subscribe(UUID ownerId, String category, int delay, int interval, boolean allowDuplicates, Predicate<Integer> logic) {
-        // Safety check for modulo logic
-        int safeInterval = Math.max(1, interval);
+        schedule(ownerId, category, delay, interval, allowDuplicates, logic, logic);
+    }
+
+    /**
+     * @param source the plugin-supplied object ({@code logic} or a {@link KeyedTickable}); its class
+     *               loader identifies the plugin whose disable should cancel this task.
+     */
+    private void schedule(UUID ownerId, String category, int delay, int interval, boolean allowDuplicates,
+                          Predicate<Integer> logic, Object source) {
         String taskName;
 
         if (allowDuplicates) {
             // Force-unique name
-            taskName = category + "-" + UUID.randomUUID().toString().substring(0, 4);
+            taskName = category + "-" + UUID.randomUUID();
         } else {
             // Enforce singleton category
             taskName = category;
@@ -56,29 +60,8 @@ public class TaskManager implements TaskService {
             }
         }
 
-        this.heartbeat.addTask(new KeyedTickable() {
-            private int elapsed = 0;
-            private final long startTick = Bukkit.getCurrentTick() + delay;
-
-            @Override public UUID getOwnerId() { return ownerId; }
-            @Override public String getTaskType() { return taskName; }
-
-            @Override
-            public boolean tick() {
-                // Wait until the delayed start tick is reached
-                if (Bukkit.getCurrentTick() < startTick) return false;
-
-                // Execute logic based on the interval
-                if (elapsed % safeInterval == 0) {
-                    boolean shouldStop = logic.test(elapsed);
-                    elapsed++;
-                    return shouldStop;
-                }
-
-                elapsed++;
-                return false;
-            }
-        });
+        this.heartbeat.addTask(new ScheduledTask(ownerId, category, taskName, delay, interval, logic,
+                TaskRegistry.providingPlugin(source)));
     }
 
     /**
@@ -130,13 +113,14 @@ public class TaskManager implements TaskService {
     @Override
     public void subscribe(KeyedTickable tickable) {
         // We just wrap the object into our existing primitive-based method
-        this.subscribe(
+        this.schedule(
                 tickable.getOwnerId(),
                 tickable.getTaskType(),
                 0, // delay
                 1, // interval
                 true, // allowDuplicates
-                (ticks) -> tickable.tick()
+                (ticks) -> tickable.tick(),
+                tickable
         );
     }
 
