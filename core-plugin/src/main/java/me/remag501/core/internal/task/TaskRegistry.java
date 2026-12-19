@@ -34,8 +34,7 @@ public class TaskRegistry {
      * Essential for PlayerQuitEvent or EntityDeathEvent.
      */
     public void unregisterAll(UUID ownerId) {
-        String prefix = ownerId.toString();
-        activeTasks.keySet().removeIf(key -> key.startsWith(prefix));
+        activeTasks.values().removeIf(task -> ownerId.equals(task.getOwnerId()));
     }
 
     public void scheduleDelayed(int delayTicks, Runnable logic) {
@@ -75,16 +74,21 @@ public class TaskRegistry {
      * Checks if an owner already has a task of a specific category active.
      */
     public boolean hasTask(UUID ownerId, String category) {
-        String prefix = ownerId.toString() + ":" + category;
-        return activeTasks.keySet().stream().anyMatch(key -> key.startsWith(prefix));
+        return activeTasks.values().stream().anyMatch(task -> matches(task, ownerId, category));
     }
 
     /**
-     * Removes a specific category of task for an owner.
+     * Removes a specific category of task for an owner (including its duplicates).
      */
     public void removeTask(UUID ownerId, String category) {
-        String prefix = ownerId.toString() + ":" + category;
-        activeTasks.keySet().removeIf(key -> key.startsWith(prefix));
+        activeTasks.values().removeIf(task -> matches(task, ownerId, category));
+    }
+
+    /** Exact category match: "iceman_ult" must not match "iceman_ult_dmg". */
+    private static boolean matches(KeyedTickable task, UUID ownerId, String category) {
+        if (!ownerId.equals(task.getOwnerId())) return false;
+        String taskCategory = task instanceof ScheduledTask scheduled ? scheduled.getCategory() : task.getTaskType();
+        return category.equals(taskCategory);
     }
 
 }

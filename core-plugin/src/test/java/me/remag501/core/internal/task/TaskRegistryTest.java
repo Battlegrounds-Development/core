@@ -6,9 +6,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.MockBukkit;
 
+import me.remag501.core.internal.ability.AbilityManager;
+
 import java.util.List;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TaskRegistryTest {
@@ -58,4 +62,48 @@ class TaskRegistryTest {
 
         assertEquals(List.of(sooner, later), registry.pollDelayedTasks(now + 5));
     }
+
+    @Test
+    void stopTaskMatchesCategoryExactly() {
+        UUID owner = UUID.randomUUID();
+        TaskManager tasks = new TaskManager(new HeartbeatService(new AbilityManager(), registry), registry);
+        tasks.subscribe(owner, "iceman_ult_dmg", 0, 1, t -> false);
+        tasks.subscribe(owner, "iceman_ult", 0, 1, t -> false); // singleton: replaces only "iceman_ult"
+
+        assertEquals(2, registry.getTaskCount());
+
+        tasks.stopTask(owner, "iceman_ult");
+
+        assertEquals(1, registry.getTaskCount());
+        assertTrue(registry.hasTask(owner, "iceman_ult_dmg"));
+        assertFalse(registry.hasTask(owner, "iceman_ult"));
+    }
+
+    @Test
+    void stopTaskRemovesAllDuplicatesOfACategory() {
+        UUID owner = UUID.randomUUID();
+        TaskManager tasks = new TaskManager(new HeartbeatService(new AbilityManager(), registry), registry);
+        tasks.subscribe(owner, "particle", 0, 1, true, t -> false);
+        tasks.subscribe(owner, "particle", 0, 1, true, t -> false);
+        tasks.subscribe(owner, "particles", 0, 1, true, t -> false);
+
+        tasks.stopTask(owner, "particle");
+
+        assertEquals(1, registry.getTaskCount());
+        assertTrue(registry.hasTask(owner, "particles"));
+    }
+
+    @Test
+    void stopTaskLeavesOtherOwnersAlone() {
+        UUID owner = UUID.randomUUID();
+        UUID other = UUID.randomUUID();
+        TaskManager tasks = new TaskManager(new HeartbeatService(new AbilityManager(), registry), registry);
+        tasks.subscribe(owner, "general", 0, 1, t -> false);
+        tasks.subscribe(other, "general", 0, 1, t -> false);
+
+        tasks.stopTask(owner, "general");
+
+        assertTrue(registry.hasTask(other, "general"));
+    }
 }
+
