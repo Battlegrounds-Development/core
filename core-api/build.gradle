@@ -1,7 +1,7 @@
 // Public BGSCore API: plugins compile against me.remag501:core-api (compileOnly);
 // the BGSCore plugin provides it at runtime. Published to GitHub Packages on release tags.
 plugins {
-    id "me.remag501.bgs.java-library" version "2.1.0"
+    id "me.remag501.bgs.java-library" version "2.3.0"
 }
 
 description = "BGSCore public API"
