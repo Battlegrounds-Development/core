@@ -1,6 +1,7 @@
 package me.remag501.core.internal.event;
 
 import org.bukkit.event.Event;
+
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -9,8 +10,8 @@ import java.util.function.Predicate;
 public class Subscription<T extends Event> {
     private final List<Predicate<T>> filters;
     private final Consumer<T> handler;
-    private final UUID ownerId;    // Added
-    private final String namespace; // Added
+    private final UUID ownerId;
+    private final String namespace;
 
     public Subscription(List<Predicate<T>> filters, Consumer<T> handler, UUID ownerId, String namespace) {
         this.filters = filters;

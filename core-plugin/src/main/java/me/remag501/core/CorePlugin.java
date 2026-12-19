@@ -35,7 +35,7 @@ public class CorePlugin extends JavaPlugin {
     @Override
     public void onEnable() {
         // 1. Initialize the internal "Data Buckets" (Registries)
-        EventRegistry eventRegistry = new EventRegistry();
+        EventRegistry eventRegistry = new EventRegistry(getLogger());
         this.taskRegistry = new TaskRegistry(); // Shared by Heartbeat and TaskManager
 
         // Initialize the internal "Logic Engines"
