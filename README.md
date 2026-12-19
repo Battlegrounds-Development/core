@@ -1,7 +1,7 @@
 # BGSCore
 
 [![CI](https://github.com/Battlegrounds-Development/core/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Battlegrounds-Development/core/actions/workflows/ci.yml)
-[![Latest release](https://img.shields.io/github/v/release/Battlegrounds-Development/core?sort=semver&display_name=tag)](https://github.com/Battlegrounds-Development/core/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/Battlegrounds-Development/core?display_name=tag)](https://github.com/Battlegrounds-Development/core/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/Battlegrounds-Development/core/total)](https://github.com/Battlegrounds-Development/core/releases)
 ![Paper](https://img.shields.io/badge/Paper-1.21.8-blue)
 ![Java](https://img.shields.io/badge/Java-21-orange)
