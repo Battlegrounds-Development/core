@@ -1,0 +1,22 @@
+# BGSCore configuration.
+
+updater:
+  # Check GitHub for newer releases of the installed BGS plugins.
+  # Phase 1: checks and tells admins; it never downloads or installs anything on its own.
+  enabled: true
+  check-on-startup: true
+  # Re-check while the server runs. 0 = only at startup.
+  check-interval-hours: 6
+  # Tell players with bgs.update about available updates when they join.
+  notify-admins-on-join: true
+  # release = final releases only; rc = also release candidates (vX.Y.Z-rc.N).
+  default-channel: release
+  # Per-plugin channel, by repo name, e.g.:
+  #   adventure: rc
+  channels: {}
+  # Hold a plugin on an exact version; it isn't reported as outdated while pinned, e.g.:
+  #   bunker: 1.2.0
+  pins: {}
+  # Extra plugin-name -> repo mappings for plugins whose plugin.yml has no `website` yet, e.g.:
+  #   BGSNewThing: new-thing
+  repos: {}

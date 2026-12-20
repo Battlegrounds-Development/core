@@ -23,6 +23,8 @@ import me.remag501.core.internal.event.GlobalListener;
 import me.remag501.core.internal.command.CommandManager;
 import me.remag501.core.internal.task.HeartbeatService;
 import me.remag501.core.internal.task.TaskRegistry;
+import me.remag501.core.internal.update.UpdateManager;
+import me.remag501.core.internal.update.UpdaterConfig;
 import me.remag501.core.internal.weapon.WeaponManager;
 import org.bukkit.Bukkit;
 import org.bukkit.plugin.ServicePriority;
@@ -31,9 +33,12 @@ import org.bukkit.plugin.java.JavaPlugin;
 public class CorePlugin extends JavaPlugin {
 
     private TaskRegistry taskRegistry;
+    private UpdateManager updateManager;
 
     @Override
     public void onEnable() {
+        saveDefaultConfig();
+
         // 1. Initialize the internal "Data Buckets" (Registries)
         EventRegistry eventRegistry = new EventRegistry();
         this.taskRegistry = new TaskRegistry(); // Shared by Heartbeat and TaskManager
@@ -48,7 +53,7 @@ public class CorePlugin extends JavaPlugin {
         // Now 'heartbeat' is fully formed and ready to be injected
         TaskManager taskManager = new TaskManager(heartbeat, taskRegistry);
         EventManager eventManager = new EventManager(eventRegistry);
-        CommandManager commandManager = new CommandManager();
+        CommandManager commandManager = new CommandManager(getPluginMeta().getVersion());
         NamespaceManager namespaceManager = new NamespaceManager();
         AttributeManager attributeManager = new AttributeManager(namespaceManager);
         CombatManager combatManager = new CombatManager();
@@ -93,6 +98,14 @@ public class CorePlugin extends JavaPlugin {
         getCommand("bgs").setExecutor(commandManager);
         getCommand("bgs").setTabCompleter(commandManager);
 
+        // 4. Updater: checks GitHub for newer BGS plugin releases and tells admins (never installs on its own)
+        updateManager = new UpdateManager(this, UpdaterConfig.from(getConfig().getConfigurationSection("updater")));
+        UpdateManager.UpdateCommand updateCommand = updateManager.new UpdateCommand();
+        commandManager.registerSubcommand("update", updateCommand, UpdateManager.PERMISSION);
+        commandManager.registerSubcommand("status", updateManager.new StatusCommand(), UpdateManager.PERMISSION);
+        commandManager.registerSubcommand("versions", updateManager.new VersionsCommand(), UpdateManager.PERMISSION);
+        updateManager.start();
+
         getServer().getPluginManager().registerEvents(new GlobalListener(eventRegistry), this);
         getServer().getPluginManager().registerEvents(new CombatMathListener(combatManager), this);
 
@@ -101,6 +114,9 @@ public class CorePlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (updateManager != null) {
+            updateManager.stop();
+        }
         taskRegistry.getAllTasks().clear();
         // Services are automatically unregistered by Bukkit when the plugin disables!
     }
