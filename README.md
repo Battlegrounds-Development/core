@@ -34,6 +34,24 @@ Shared services (events, tasks, commands, abilities, combat stats, namespaces, O
 | Command | Description |
 |---|---|
 | `/bgs <subcommand>` | Main command for the BGS suite; plugins register their own subcommands |
+| `/bgs update` (or `/bgs status`) | Status of every installed BGS plugin against its GitHub releases |
+| `/bgs update check` | Ask GitHub again now |
+| `/bgs update <plugin\|all> [version\|latest\|rc]` | Link to the jar for that version (in-game installs come in the next update) |
+| `/bgs versions <plugin> [page]` | Every release of a plugin, with the installed and pinned ones marked |
+
+The update commands need `bgs.update` (default: op). Admins with it are told about updates when they join.
+
+### Update checks
+
+BGSCore checks GitHub for newer releases of the installed BGS plugins at startup and every 6 hours. It **only notifies**: nothing is downloaded or installed on its own, and a failed check never affects the server. GitHub is asked at most once per plugin per check, and unchanged answers are cached in `plugins/BGSCore/updater-cache.json`.
+
+Settings are under `updater:` in `plugins/BGSCore/config.yml`:
+
+- **`channels`**: set a plugin to `rc` to also be offered release candidates (`vX.Y.Z-rc.N`).
+- **`pins`**: hold a plugin on an exact version, e.g. `bunker: 1.2.0`. A pinned plugin is never reported as outdated. This is the way to test an RC: install it, then pin it.
+- **`enabled`, `check-interval-hours` and `notify-admins-on-join`**: turn the checks and notices on or off.
+
+Only releases on BGSCore's major version are offered (see [versioning](https://github.com/Battlegrounds-Development/build-logic/blob/main/docs/versioning.md)).
 
 ## For plugin developers
 
