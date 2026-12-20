@@ -48,7 +48,7 @@ public class CorePlugin extends JavaPlugin {
         // Now 'heartbeat' is fully formed and ready to be injected
         TaskManager taskManager = new TaskManager(heartbeat, taskRegistry);
         EventManager eventManager = new EventManager(eventRegistry);
-        CommandManager commandManager = new CommandManager(getPluginMeta().getVersion());
+        CommandManager commandManager = new CommandManager(getPluginMeta().getVersion(), getLogger());
         NamespaceManager namespaceManager = new NamespaceManager();
         AttributeManager attributeManager = new AttributeManager(namespaceManager);
         CombatManager combatManager = new CombatManager();
