@@ -19,17 +19,17 @@ import java.util.Locale;
 import java.util.Map;
 
 /** Every text the updater shows: console lines and in-game components. */
-public final class UpdateMessageUtil {
+final class UpdateMessages {
 
-    public static final Component PREFIX = Component.text("[BGS] ", NamedTextColor.GOLD);
+    static final Component PREFIX = Component.text("[BGS] ", NamedTextColor.GOLD);
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("yyyy-MM-dd").withZone(ZoneOffset.UTC);
     private static final int PAGE_SIZE = 8;
 
-    private UpdateMessageUtil() {
+    private UpdateMessages() {
     }
 
     /** Lines for the server log after a check. Empty when there's nothing to say. */
-    public static List<String> consoleSummary(Report report, Map<String, Staged> staged) {
+    static List<String> consoleSummary(Report report, Map<String, Staged> staged) {
         List<String> lines = new ArrayList<>();
         List<PluginStatus> todo = notStaged(report.actionable(), staged);
         if (!todo.isEmpty()) {
@@ -58,14 +58,14 @@ public final class UpdateMessageUtil {
 
     /** Short message for an admin who just joined. */
     /** Updates that aren't already staged at the version they'd move to. */
-    public static List<PluginStatus> notStaged(List<PluginStatus> statuses, Map<String, Staged> staged) {
+    static List<PluginStatus> notStaged(List<PluginStatus> statuses, Map<String, Staged> staged) {
         return statuses.stream().filter(s -> {
             Staged st = staged.get(s.plugin().name().toLowerCase(Locale.ROOT));
             return st == null || s.target().map(r -> !r.version().toString().equals(st.to())).orElse(true);
         }).toList();
     }
 
-    public static Component joinNotice(List<PluginStatus> todo, boolean canInstall) {
+    static Component joinNotice(List<PluginStatus> todo, boolean canInstall) {
         Component msg = PREFIX.append(Component.text(
                 todo.size() == 1 ? "1 plugin update available: " : todo.size() + " plugin updates available: ",
                 NamedTextColor.YELLOW));
@@ -87,7 +87,7 @@ public final class UpdateMessageUtil {
     }
 
     /** The {@code /bgs update} status table. */
-    public static List<Component> statusTable(Report report, Map<String, Staged> staged, boolean checking) {
+    static List<Component> statusTable(Report report, Map<String, Staged> staged, boolean checking) {
         List<Component> out = new ArrayList<>();
         out.add(PREFIX.append(Component.text("Plugin status", NamedTextColor.YELLOW))
                 .append(Component.text("  (checked " + ago(report.checkedAt()) + ") ", NamedTextColor.GRAY))
@@ -146,7 +146,7 @@ public final class UpdateMessageUtil {
     }
 
     /** The {@code /bgs versions <plugin>} list. */
-    public static List<Component> versions(PluginStatus s, Staged staged, int page) {
+    static List<Component> versions(PluginStatus s, Staged staged, int page) {
         List<Component> out = new ArrayList<>();
         List<ReleaseInfo> all = s.releases();
         int pages = Math.max(1, (all.size() + PAGE_SIZE - 1) / PAGE_SIZE);
@@ -189,26 +189,59 @@ public final class UpdateMessageUtil {
     }
 
     /** Reply after a jar was downloaded, verified and staged. */
-    public static Component staged(Staged s) {
-        String verb = s.kind().equals("install") ? "Install of " : "";
+    static Component staged(Staged s) {
+        String verb = switch (s.kind()) {
+            case "rollback" -> "Rollback to ";
+            case "install" -> "Install of ";
+            default -> "";
+        };
         return PREFIX.append(Component.text("✔ " + verb + s.plugin() + " " + s.to() + " staged", NamedTextColor.GREEN))
-                .append(Component.text(" (sha256 verified)", NamedTextColor.GRAY));
+                .append(Component.text(s.sha256().isEmpty() ? " (from backup)"
+                        : " (sha256 verified)", NamedTextColor.GRAY));
     }
 
-    public static Component restartHint(String which) {
+    /** A release that needs a newer BGSCore, with a button to stage BGSCore first. */
+    static Component needsNewerCore(String message) {
+        return PREFIX.append(Component.text("✖ " + message + ". ", NamedTextColor.RED))
+                .append(button("[Update BGSCore]", "/bgs update core",
+                        "Stage the newest BGSCore, then run this again (or use /bgs update all)"));
+    }
+
+    static Component missingDependencies(String plugin, List<String> missing) {
+        return warn(plugin + " also needs " + String.join(", ", missing)
+                + " to start; install " + (missing.size() == 1 ? "it" : "them") + " before restarting.");
+    }
+
+    /** {@code /bgs install} with no plugin: what can be installed. */
+    static Component installable(List<String> repos) {
+        if (repos.isEmpty()) {
+            return info("Every BGS plugin is already installed.");
+        }
+        Component msg = PREFIX.append(Component.text("Not installed: ", NamedTextColor.YELLOW));
+        for (int i = 0; i < repos.size(); i++) {
+            if (i > 0) {
+                msg = msg.append(Component.text(" "));
+            }
+            msg = msg.append(button("[" + repos.get(i) + "]", "/bgs install " + repos.get(i),
+                    "Download and stage the newest release; applies on restart"));
+        }
+        return msg;
+    }
+
+    static Component restartHint(String which) {
         return PREFIX.append(Component.text("Restart the server to apply. ", NamedTextColor.YELLOW))
                 .append(button("[Undo]", "/bgs update cancel " + which, "Un-stage before the restart"));
     }
 
-    public static Component warn(String text) {
+    static Component warn(String text) {
         return PREFIX.append(Component.text("⚠ " + text, NamedTextColor.GOLD));
     }
 
-    public static Component info(String text) {
+    static Component info(String text) {
         return PREFIX.append(Component.text(text, NamedTextColor.YELLOW));
     }
 
-    public static Component error(String text) {
+    static Component error(String text) {
         return PREFIX.append(Component.text(text, NamedTextColor.RED));
     }
 

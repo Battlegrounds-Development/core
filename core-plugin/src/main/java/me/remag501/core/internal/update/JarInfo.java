@@ -7,11 +7,18 @@ import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.jar.JarFile;
 import java.util.zip.ZipEntry;
 
-/** The parts of a plugin jar's {@code plugin.yml} the updater checks before staging it. */
-record JarInfo(String name, String version) {
+/**
+ * The parts of a plugin jar's {@code plugin.yml} the updater checks before staging it.
+ *
+ * @param coreVersion the oldest BGSCore it works with ({@code bgs-core-version}, written by
+ *                    build-logic from the core-api version it was compiled against), or null
+ * @param depend      plugins it needs to start ({@code depend})
+ */
+record JarInfo(String name, String version, String coreVersion, List<String> depend) {
 
     static JarInfo read(Path jar) throws IOException {
         try (JarFile file = new JarFile(jar.toFile())) {
@@ -29,7 +36,7 @@ record JarInfo(String name, String version) {
                 if (name == null || version == null) {
                     throw new IOException("plugin.yml has no name or version");
                 }
-                return new JarInfo(name, version);
+                return new JarInfo(name, version, yml.getString("bgs-core-version"), yml.getStringList("depend"));
             }
         } catch (java.util.zip.ZipException e) {
             throw new IOException("not a valid jar file", e);

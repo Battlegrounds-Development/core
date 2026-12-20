@@ -34,14 +34,16 @@ Shared services (events, tasks, commands, abilities, combat stats, namespaces, O
 | Command | Description |
 |---|---|
 | `/bgs <subcommand>` | Main command for the BGS suite; plugins register their own subcommands |
-| `/bgs update` | Status of every installed BGS plugin against its GitHub releases |
+| `/bgs update` (or `/bgs status`) | Status of every installed BGS plugin against its GitHub releases |
 | `/bgs update check` | Ask GitHub again now |
 | `/bgs versions <plugin> [page]` | Every release of a plugin, with the installed, pinned and staged ones marked |
-| `/bgs update <plugin\|all> [version\|latest]` | Download, verify and stage an update; it is applied when the server stops |
+| `/bgs update <plugin\|all> [version\|latest\|rc]` | Download, verify and stage an update; it is applied when the server stops |
 | `/bgs update cancel <plugin\|all>` | Un-stage before the restart |
 | `/bgs pin <plugin> [version]` / `/bgs unpin <plugin>` | Hold a plugin on a version (default: the installed one) |
+| `/bgs rollback <plugin>` | Stage the jar the last update replaced (works offline) |
+| `/bgs install [plugin] [version\|latest\|rc]` | Add a BGS plugin that isn't on the server yet (no plugin: list what can be installed) |
 
-Viewing needs `bgs.update`; installing, cancelling and pinning need `bgs.update.install`. Both default to op. Admins with `bgs.update` are told about updates when they join.
+Viewing needs `bgs.update`; installing, cancelling, pinning and rolling back need `bgs.update.install`. Both default to op. Admins with `bgs.update` are told about updates when they join.
 
 ### Updates
 
@@ -51,7 +53,10 @@ BGSCore checks GitHub for newer releases of the installed BGS plugins at startup
 2. It is **staged** in `plugins/BGSCore/updates/staged/`. Nothing in `plugins/` changes yet, and `/bgs update cancel` undoes it.
 3. When the server **stops** (not on `/reload`), BGSCore, which shuts down after the plugins that depend on it, backs up each old jar to `plugins/BGSCore/backups/<plugin>/` (newest 3 kept), removes it and moves the new jar in. If a jar is locked (Windows), the new one goes to the server's `plugins/update/` folder instead, and Paper swaps it in at the next start.
 
-To go back after an update, the old jar is kept in `plugins/BGSCore/backups/<plugin>/`: stop the server, move the new jar out of `plugins/`, put the old one back, and start the server.
+**Compatibility checks before anything is staged:**
+- Only releases on BGSCore's major version are offered.
+- A plugin built against a newer core-api than the BGSCore installed is refused, with a button to update BGSCore first. `/bgs update all` stages BGSCore first, so it handles this in one go. Plugins record this as `bgs-core-version` in `plugin.yml`, written by build-logic.
+- Missing hard dependencies (`depend:`, e.g. PlaceholderAPI) are named after staging, so you can add them before restarting.
 
 Testing a release candidate: `/bgs update adventure 1.4.0-rc.1`, then `/bgs pin adventure 1.4.0-rc.1` so you aren't told to move to the stable release, and restart. `/bgs unpin adventure` when done.
 
@@ -60,9 +65,9 @@ Settings are under `updater:` in `plugins/BGSCore/config.yml`:
 - **`channels`**: set a plugin to `rc` to also be offered release candidates (`vX.Y.Z-rc.N`).
 - **`pins`**: written by `/bgs pin`, or by hand, e.g. `bunker: 1.2.0`.
 - **`keep-backups`**: how many replaced jars to keep per plugin (default 3).
-- **`enabled` and `check-interval-hours`**: turn the updater off, or change how often it re-checks (0 = startup only).
+- **`enabled`, `check-interval-hours` and `notify-admins-on-join`**: turn the checks and notices on or off.
 
-Only releases on BGSCore's major version are offered (see [versioning](https://github.com/Battlegrounds-Development/build-logic/blob/main/docs/versioning.md)). GitHub is asked once per plugin per check; answers that haven't changed since the last check don't count against GitHub's 60-requests-per-hour limit for anonymous clients.
+See [versioning](https://github.com/Battlegrounds-Development/build-logic/blob/main/docs/versioning.md) for what major versions mean. GitHub is asked at most once per plugin per check, and unchanged answers are cached in `plugins/BGSCore/updater-cache.json`, so the 60-requests-per-hour limit for anonymous clients is never close.
 
 ## For plugin developers
 

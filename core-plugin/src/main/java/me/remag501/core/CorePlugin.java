@@ -30,10 +30,6 @@ import me.remag501.core.internal.update.ServerHooks;
 import me.remag501.core.internal.update.StagingArea;
 import me.remag501.core.internal.update.UpdateListener;
 import me.remag501.core.internal.update.UpdateManager;
-import me.remag501.core.internal.update.command.PinCommand;
-import me.remag501.core.internal.update.command.UnpinCommand;
-import me.remag501.core.internal.update.command.UpdateCommand;
-import me.remag501.core.internal.update.command.VersionsCommand;
 import me.remag501.core.internal.update.UpdaterSettings;
 import me.remag501.core.internal.weapon.WeaponManager;
 import org.bukkit.Bukkit;
@@ -115,17 +111,21 @@ public class CorePlugin extends JavaPlugin {
         //    (staged updates are swapped in from onDisable when the server stops)
         String userAgent = "BGSCore-Updater/" + getPluginMeta().getVersion();
         Path dataFolder = getDataFolder().toPath();
-        GitHubClient github = new GitHubClient(GitHubClient.API, userAgent);
+        GitHubClient github = new GitHubClient(GitHubClient.API, userAgent, dataFolder.resolve("updater-cache.json"));
         Installer installer = new Installer(new Downloader(Downloader.RELEASE_PREFIX, userAgent),
                 new StagingArea(dataFolder));
         ServerHooks serverHooks = new ServerHooks(getServer().getPluginManager(), getServer()::isStopping,
                 dataFolder.toAbsolutePath().getParent(), getServer().getUpdateFolderFile().toPath());
         updateManager = new UpdateManager(getLogger(), taskManager, serverHooks,
                 new UpdaterSettings(this::getConfig, this::saveConfig), github::releases, installer);
-        commandManager.registerSubcommand("update", new UpdateCommand(updateManager), UpdateManager.PERMISSION);
-        commandManager.registerSubcommand("versions", new VersionsCommand(updateManager), UpdateManager.PERMISSION);
-        commandManager.registerSubcommand("pin", new PinCommand(updateManager), UpdateManager.INSTALL_PERMISSION);
-        commandManager.registerSubcommand("unpin", new UnpinCommand(updateManager), UpdateManager.INSTALL_PERMISSION);
+        UpdateManager.UpdateCommand updateCommand = updateManager.new UpdateCommand();
+        commandManager.registerSubcommand("update", updateCommand, UpdateManager.PERMISSION);
+        commandManager.registerSubcommand("status", updateManager.new StatusCommand(), UpdateManager.PERMISSION);
+        commandManager.registerSubcommand("versions", updateManager.new VersionsCommand(), UpdateManager.PERMISSION);
+        commandManager.registerSubcommand("pin", updateManager.new PinCommand(), UpdateManager.INSTALL_PERMISSION);
+        commandManager.registerSubcommand("unpin", updateManager.new UnpinCommand(), UpdateManager.INSTALL_PERMISSION);
+        commandManager.registerSubcommand("rollback", updateManager.new RollbackCommand(), UpdateManager.INSTALL_PERMISSION);
+        commandManager.registerSubcommand("install", updateManager.new InstallCommand(), UpdateManager.INSTALL_PERMISSION);
         updateManager.start();
 
         getServer().getPluginManager().registerEvents(new GlobalListener(eventRegistry), this);
