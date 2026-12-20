@@ -45,13 +45,17 @@ public final class UpdateManager implements Listener {
     private BukkitTask periodic;
 
     public UpdateManager(JavaPlugin core, UpdaterConfig config) {
+        this(core, config, new GitHubClient("https://api.github.com",
+                "BGSCore-Updater/" + core.getPluginMeta().getVersion(),
+                core.getDataFolder().toPath().resolve("updater-cache.json"))::releases);
+    }
+
+    /** {@code lookup} answers "which releases does this repo have"; tests pass a fake. */
+    UpdateManager(JavaPlugin core, UpdaterConfig config, UpdateChecker.ReleaseLookup lookup) {
         this.core = core;
         this.config = config;
         this.registry = new BgsPluginRegistry(config.repos());
-        GitHubClient github = new GitHubClient("https://api.github.com",
-                "BGSCore-Updater/" + core.getPluginMeta().getVersion(),
-                core.getDataFolder().toPath().resolve("updater-cache.json"));
-        this.checker = new UpdateChecker(github::releases);
+        this.checker = new UpdateChecker(lookup);
     }
 
     /** Starts the startup check and the periodic re-check, as configured. */
@@ -137,6 +141,7 @@ public final class UpdateManager implements Listener {
 
     /** {@code /bgs update [check | <plugin|all> [version]]} and {@code /bgs status}. */
     public final class UpdateCommand implements CommandExecutor, TabCompleter {
+        @SuppressWarnings("java:S3516") // Bukkit contract: true = handled; false would print the usage line
         @Override
         public boolean onCommand(CommandSender sender, Command cmd, String label, String[] args) {
             if (args.length == 0) {
@@ -173,6 +178,7 @@ public final class UpdateManager implements Listener {
 
     /** {@code /bgs versions <plugin> [page]}. */
     public final class VersionsCommand implements CommandExecutor, TabCompleter {
+        @SuppressWarnings("java:S3516") // Bukkit contract: true = handled; false would print the usage line
         @Override
         public boolean onCommand(CommandSender sender, Command cmd, String label, String[] args) {
             if (args.length == 0) {
@@ -213,6 +219,7 @@ public final class UpdateManager implements Listener {
 
     /** {@code /bgs status}: same as {@code /bgs update} with no arguments. */
     public final class StatusCommand implements CommandExecutor {
+        @SuppressWarnings("java:S3516") // Bukkit contract: true = handled; false would print the usage line
         @Override
         public boolean onCommand(CommandSender sender, Command cmd, String label, String[] args) {
             showStatus(sender);

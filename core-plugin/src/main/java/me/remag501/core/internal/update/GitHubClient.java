@@ -75,7 +75,11 @@ public class GitHubClient {
                 .connectTimeout(Duration.ofSeconds(10))
                 .followRedirects(HttpClient.Redirect.NORMAL)
                 .build();
-        this.apiBase = apiBase.replaceAll("/+$", "");
+        String base = apiBase;
+        while (base.endsWith("/")) {
+            base = base.substring(0, base.length() - 1);
+        }
+        this.apiBase = base;
         this.userAgent = userAgent;
         this.cacheFile = cacheFile;
         loadCache();
