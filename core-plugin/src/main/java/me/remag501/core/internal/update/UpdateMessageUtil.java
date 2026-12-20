@@ -96,6 +96,19 @@ final class UpdateMessages {
         for (PluginStatus s : report.plugins()) {
             out.add(statusLine(s, staged.get(s.plugin().name().toLowerCase(Locale.ROOT))));
         }
+        // New installs aren't on the server yet, so they have no status line of their own.
+        java.util.Set<String> listed = new java.util.HashSet<>();
+        report.plugins().forEach(s -> listed.add(s.plugin().name().toLowerCase(Locale.ROOT)));
+        for (Staged st : staged.values()) {
+            if (!listed.contains(st.plugin().toLowerCase(Locale.ROOT))) {
+                out.add(Component.text(" " + st.plugin() + " ", NamedTextColor.WHITE)
+                        .append(Component.text("not installed", NamedTextColor.GRAY))
+                        .append(Component.text(" ⏳ " + st.to() + " staged (" + st.kind() + ", restart to apply)",
+                                NamedTextColor.GOLD))
+                        .append(Component.text(" "))
+                        .append(button("[Cancel]", "/bgs update cancel " + st.repo(), "Un-stage this install")));
+            }
+        }
         if (!notStaged(report.actionable(), staged).isEmpty()) {
             out.add(button(" [Update all]", "/bgs update all", "Download and stage every update; applies on restart"));
         }

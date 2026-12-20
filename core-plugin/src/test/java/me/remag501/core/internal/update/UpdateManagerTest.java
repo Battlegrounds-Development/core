@@ -278,6 +278,8 @@ class UpdateManagerTest {
         List<String> staged = run(admin, install, "perks");
         assertTrue(has(staged, "Install of BGSPerks 1.3.0 staged"), staged.toString());
         assertEquals("install", manager.area().get("BGSPerks").orElseThrow().kind());
+        List<String> status = run(admin, manager.new StatusCommand());
+        assertTrue(has(status, "BGSPerks not installed", "1.3.0 staged (install"), status.toString());
 
         assertTrue(has(run(admin, install, "armor"), "already installed"));
         assertTrue(has(run(admin, install, "bunker"), "no release"));
