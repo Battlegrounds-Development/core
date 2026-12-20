@@ -75,10 +75,21 @@ class UpdateManagerTest {
 
     /** Lets async work (checks, downloads) finish and its main-thread replies run. */
     private void settle() {
-        for (int i = 0; i < 3; i++) {
+        long deadline = System.currentTimeMillis() + 15_000;
+        do {
             server.getScheduler().waitAsyncTasksFinished();
             server.getScheduler().performOneTick();
-        }
+            if (manager.busy()) {
+                try {
+                    Thread.sleep(10);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+            }
+        } while (manager.busy() && System.currentTimeMillis() < deadline);
+        // The reply is scheduled back onto the main thread after the work ends.
+        server.getScheduler().performTicks(2);
     }
 
     private void runCheck() {

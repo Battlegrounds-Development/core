@@ -167,9 +167,12 @@ public final class UpdateManager {
                 return;
             }
             lastReport.set(report);
-            checking.set(false);
-            if (core.isEnabled()) {
-                Bukkit.getScheduler().runTask(core, () -> done.accept(report));
+            try {
+                if (core.isEnabled()) {
+                    Bukkit.getScheduler().runTask(core, () -> done.accept(report));
+                }
+            } finally {
+                checking.set(false); // after the reply is queued, so "not busy" means "reply on its way"
             }
         });
     }
@@ -618,18 +621,20 @@ public final class UpdateManager {
             return;
         }
         Bukkit.getScheduler().runTaskAsynchronously(core, () -> {
-            List<Component> out;
             try {
-                out = work.get();
-            } catch (RuntimeException e) {
-                core.getLogger().log(Level.WARNING, "Update failed", e);
-                out = List.of(UpdateMessages.error("Update failed: " + e.getMessage()));
+                List<Component> out;
+                try {
+                    out = work.get();
+                } catch (RuntimeException e) {
+                    core.getLogger().log(Level.WARNING, "Update failed", e);
+                    out = List.of(UpdateMessages.error("Update failed: " + e.getMessage()));
+                }
+                List<Component> messages = out;
+                if (core.isEnabled()) {
+                    Bukkit.getScheduler().runTask(core, () -> messages.forEach(sender::sendMessage));
+                }
             } finally {
-                installing.set(false);
-            }
-            List<Component> messages = out;
-            if (core.isEnabled()) {
-                Bukkit.getScheduler().runTask(core, () -> messages.forEach(sender::sendMessage));
+                installing.set(false); // after the reply is queued
             }
         });
     }
@@ -679,5 +684,10 @@ public final class UpdateManager {
 
     StagingArea area() {
         return installer.area();
+    }
+
+    /** For tests: whether a check or a download is still running. */
+    boolean busy() {
+        return checking.get() || installing.get();
     }
 }
