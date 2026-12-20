@@ -15,7 +15,8 @@ public record UpdaterConfig(
         int checkIntervalHours,
         Channel defaultChannel,
         Map<String, Channel> channels,
-        Map<String, String> pins) {
+        Map<String, String> pins,
+        int keepBackups) {
 
     /** Which releases a plugin follows. */
     public enum Channel {
@@ -42,7 +43,8 @@ public record UpdaterConfig(
                 Math.max(0, s.getInt("check-interval-hours")),
                 def,
                 channels,
-                section(s, "pins"));
+                section(s, "pins"),
+                Math.max(1, s.getInt("keep-backups")));
     }
 
     /** A map section, keys lower-cased, blank values left out. */

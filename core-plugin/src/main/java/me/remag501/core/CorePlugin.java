@@ -23,11 +23,8 @@ import me.remag501.core.internal.event.GlobalListener;
 import me.remag501.core.internal.command.CommandManager;
 import me.remag501.core.internal.task.HeartbeatService;
 import me.remag501.core.internal.task.TaskRegistry;
-import me.remag501.core.internal.update.GitHubClient;
 import me.remag501.core.internal.update.UpdateListener;
 import me.remag501.core.internal.update.UpdateManager;
-import me.remag501.core.internal.update.command.UpdateCommand;
-import me.remag501.core.internal.update.command.VersionsCommand;
 import me.remag501.core.internal.update.UpdaterConfig;
 import me.remag501.core.internal.weapon.WeaponManager;
 import org.bukkit.Bukkit;
@@ -38,7 +35,6 @@ public class CorePlugin extends JavaPlugin {
 
     private TaskRegistry taskRegistry;
     private UpdateManager updateManager;
-    private TaskManager taskManager;
 
     @Override
     public void onEnable() {
@@ -56,7 +52,7 @@ public class CorePlugin extends JavaPlugin {
         HeartbeatService heartbeat = new HeartbeatService(abilityManager, taskRegistry);
 
         // Now 'heartbeat' is fully formed and ready to be injected
-        taskManager = new TaskManager(heartbeat, taskRegistry);
+        TaskManager taskManager = new TaskManager(heartbeat, taskRegistry);
         EventManager eventManager = new EventManager(eventRegistry);
         CommandManager commandManager = new CommandManager(getPluginMeta().getVersion());
         NamespaceManager namespaceManager = new NamespaceManager();
@@ -103,12 +99,16 @@ public class CorePlugin extends JavaPlugin {
         getCommand("bgs").setExecutor(commandManager);
         getCommand("bgs").setTabCompleter(commandManager);
 
-        // 4. Updater: checks GitHub for newer BGS plugin releases and tells admins (never installs on its own)
-        GitHubClient github = new GitHubClient(GitHubClient.API, "BGSCore-Updater/" + getPluginMeta().getVersion());
-        updateManager = new UpdateManager(getLogger(), taskManager, getServer().getPluginManager(),
-                UpdaterConfig.from(getConfig().getConfigurationSection("updater")), github::releases);
-        commandManager.registerSubcommand("update", new UpdateCommand(updateManager), UpdateManager.PERMISSION);
-        commandManager.registerSubcommand("versions", new VersionsCommand(updateManager), UpdateManager.PERMISSION);
+        // 4. Updater: checks GitHub for newer BGS plugin releases, tells admins, and installs on command
+        //    (staged updates are swapped in from onDisable when the server stops)
+        updateManager = new UpdateManager(this, UpdaterConfig.from(getConfig().getConfigurationSection("updater")));
+        UpdateManager.UpdateCommand updateCommand = updateManager.new UpdateCommand();
+        commandManager.registerSubcommand("update", updateCommand, UpdateManager.PERMISSION);
+        commandManager.registerSubcommand("status", updateManager.new StatusCommand(), UpdateManager.PERMISSION);
+        commandManager.registerSubcommand("versions", updateManager.new VersionsCommand(), UpdateManager.PERMISSION);
+        commandManager.registerSubcommand("pin", updateManager.new PinCommand(), UpdateManager.INSTALL_PERMISSION);
+        commandManager.registerSubcommand("unpin", updateManager.new UnpinCommand(), UpdateManager.INSTALL_PERMISSION);
+        commandManager.registerSubcommand("rollback", updateManager.new RollbackCommand(), UpdateManager.INSTALL_PERMISSION);
         updateManager.start();
 
         getServer().getPluginManager().registerEvents(new GlobalListener(eventRegistry), this);
@@ -122,9 +122,6 @@ public class CorePlugin extends JavaPlugin {
     public void onDisable() {
         if (updateManager != null) {
             updateManager.stop();
-        }
-        if (taskManager != null) {
-            taskManager.shutdown();
         }
         taskRegistry.getAllTasks().clear();
         // Services are automatically unregistered by Bukkit when the plugin disables!

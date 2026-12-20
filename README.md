@@ -36,22 +36,32 @@ Shared services (events, tasks, commands, abilities, combat stats, namespaces, O
 | `/bgs <subcommand>` | Main command for the BGS suite; plugins register their own subcommands |
 | `/bgs update` | Status of every installed BGS plugin against its GitHub releases |
 | `/bgs update check` | Ask GitHub again now |
-| `/bgs update <plugin\|all> [version\|latest]` | Link to the jar for that version (in-game installs come in the next update) |
-| `/bgs versions <plugin> [page]` | Every release of a plugin, with the installed and pinned ones marked |
+| `/bgs versions <plugin> [page]` | Every release of a plugin, with the installed, pinned and staged ones marked |
+| `/bgs update <plugin\|all> [version\|latest]` | Download, verify and stage an update; it is applied when the server stops |
+| `/bgs update cancel <plugin\|all>` | Un-stage before the restart |
+| `/bgs pin <plugin> [version]` / `/bgs unpin <plugin>` | Hold a plugin on a version (default: the installed one) |
+| `/bgs rollback <plugin>` | Stage the jar the last update replaced (works offline) |
 
-The update commands need `bgs.update` (default: op). Admins with it are told about updates when they join.
+Viewing needs `bgs.update`; installing, cancelling, pinning and rolling back need `bgs.update.install`. Both default to op. Admins with `bgs.update` are told about updates when they join.
 
-### Update checks
+### Updates
 
-BGSCore checks GitHub for newer releases of the installed BGS plugins at startup and every 6 hours. It **only notifies**: nothing is downloaded or installed on its own, and a failed check never affects the server. GitHub is asked once per plugin per check; answers that haven't changed since the last check don't count against GitHub's hourly limit.
+BGSCore checks GitHub for newer releases of the installed BGS plugins at startup and every 6 hours, and tells admins. **Nothing is installed on its own**: an admin runs `/bgs update <plugin>` or `/bgs update all`.
+
+1. The release jar is downloaded off the main thread, only from `github.com/Battlegrounds-Development`, and its SHA-256 must match what GitHub published. The jar's `plugin.yml` must name the right plugin and version.
+2. It is **staged** in `plugins/BGSCore/updates/staged/`. Nothing in `plugins/` changes yet, and `/bgs update cancel` undoes it.
+3. When the server **stops** (not on `/reload`), BGSCore, which shuts down after the plugins that depend on it, backs up each old jar to `plugins/BGSCore/backups/<plugin>/` (newest 3 kept), removes it and moves the new jar in. If a jar is locked (Windows), the new one goes to the server's `plugins/update/` folder instead, and Paper swaps it in at the next start.
+
+Testing a release candidate: `/bgs update adventure 1.4.0-rc.1`, then `/bgs pin adventure 1.4.0-rc.1` so you aren't told to move to the stable release, and restart. `/bgs unpin adventure` when done.
 
 Settings are under `updater:` in `plugins/BGSCore/config.yml`:
 
 - **`channels`**: set a plugin to `rc` to also be offered release candidates (`vX.Y.Z-rc.N`).
-- **`pins`**: hold a plugin on an exact version, e.g. `bunker: 1.2.0`. A pinned plugin is never reported as outdated. This is the way to test an RC: install it, then pin it.
+- **`pins`**: written by `/bgs pin`, or by hand, e.g. `bunker: 1.2.0`.
+- **`keep-backups`**: how many replaced jars to keep per plugin (default 3).
 - **`enabled` and `check-interval-hours`**: turn the updater off, or change how often it re-checks (0 = startup only).
 
-Only releases on BGSCore's major version are offered (see [versioning](https://github.com/Battlegrounds-Development/build-logic/blob/main/docs/versioning.md)).
+Only releases on BGSCore's major version are offered (see [versioning](https://github.com/Battlegrounds-Development/build-logic/blob/main/docs/versioning.md)). GitHub is asked at most once per plugin per check, and unchanged answers are cached in `plugins/BGSCore/updater-cache.json`, so the 60-requests-per-hour limit for anonymous clients is never close.
 
 ## For plugin developers
 
