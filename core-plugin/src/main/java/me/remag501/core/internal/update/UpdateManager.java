@@ -127,8 +127,9 @@ public final class UpdateManager {
                 jars.put(p.getName(), jar);
             }
         }
-        File update = Bukkit.getUpdateFolderFile();
-        installer.area().apply(jars, pluginsDir, update == null ? null : update.toPath(), config.keepBackups())
+        // Paper's plugins/update folder: a jar there replaces the same-named jar at the next start.
+        Path updateFolder = Bukkit.getUpdateFolderFile().toPath();
+        installer.area().apply(jars, pluginsDir, updateFolder, config.keepBackups())
                 .forEach(core.getLogger()::info);
     }
 
