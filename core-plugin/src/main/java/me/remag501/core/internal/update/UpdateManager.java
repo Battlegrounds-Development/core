@@ -16,10 +16,7 @@ import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
-import java.io.File;
 import java.io.IOException;
-import java.lang.reflect.Method;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -118,37 +115,12 @@ public final class UpdateManager {
     }
 
     void applyStaged() {
+        // The old jars are found in plugins/ by their plugin.yml name (see StagingArea#apply).
         Path pluginsDir = core.getDataFolder().toPath().toAbsolutePath().getParent();
-        Map<String, Path> jars = new HashMap<>();
-        for (Plugin p : Bukkit.getPluginManager().getPlugins()) {
-            Path jar = jarOf(p);
-            // Only ever replace a jar that sits directly in plugins/.
-            if (jar != null && pluginsDir.equals(jar.toAbsolutePath().getParent()) && Files.isRegularFile(jar)) {
-                jars.put(p.getName(), jar);
-            }
-        }
         // Paper's plugins/update folder: a jar there replaces the same-named jar at the next start.
         Path updateFolder = Bukkit.getUpdateFolderFile().toPath();
-        installer.area().apply(jars, pluginsDir, updateFolder, config.keepBackups())
+        installer.area().apply(pluginsDir, updateFolder, config.keepBackups())
                 .forEach(core.getLogger()::info);
-    }
-
-    @SuppressWarnings("java:S3011") // JavaPlugin#getFile is protected; it is the jar the plugin was loaded from
-    static Path jarOf(Plugin p) {
-        if (p instanceof JavaPlugin jp) {
-            try {
-                Method m = JavaPlugin.class.getDeclaredMethod("getFile");
-                m.setAccessible(true);
-                return ((File) m.invoke(jp)).toPath();
-            } catch (ReflectiveOperationException | RuntimeException ignored) {
-                // fall through to the code source
-            }
-        }
-        try {
-            return Path.of(p.getClass().getProtectionDomain().getCodeSource().getLocation().toURI());
-        } catch (Exception e) {
-            return null;
-        }
     }
 
     /** Runs a check off the main thread; {@code done} is called on the main thread. */

@@ -15,7 +15,9 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
@@ -149,31 +151,61 @@ final class StagingArea {
      * Applies every staged update. Runs while the server stops, after the other plugins are
      * disabled; BGSCore's own jar goes last.
      *
-     * <p>For each plugin: copy the current jar to backups, delete it, move the staged jar into
-     * {@code pluginsDir} under its release file name. If the old jar can't be deleted (Windows
-     * keeps loaded jars locked), the new jar goes to the server's update folder under the old
-     * jar's name instead, which Paper swaps in at the next start.
+     * <p>The old jars are found by reading {@code plugin.yml} of every jar directly in
+     * {@code pluginsDir}, not from where the server loaded the plugin: Paper runs plugins from
+     * remapped copies in {@code plugins/.paper-remapped/}, and a renamed or duplicate jar must go
+     * too. For each plugin: copy its old jar(s) to backups, delete them, move the staged jar into
+     * {@code pluginsDir} under its release file name. If an old jar can't be deleted (Windows keeps
+     * loaded jars locked), the new jar goes to the server's update folder under the old jar's name
+     * instead, which Paper swaps in at the next start.
      *
-     * @param currentJars plugin name to the jar it was loaded from (missing for a new install)
      * @return one line per plugin for the log
      */
-    List<String> apply(Map<String, Path> currentJars, Path pluginsDir, Path updateFolder, int keep) {
+    List<String> apply(Path pluginsDir, Path updateFolder, int keep) {
         List<String> log = new ArrayList<>();
         List<Staged> all = list();
+        if (all.isEmpty()) {
+            return log;
+        }
+        Map<String, List<Path>> installed = jarsByPluginName(pluginsDir);
         all.sort(Comparator.comparing((Staged s) -> s.plugin().equalsIgnoreCase(CORE)));
         for (Staged s : all) {
-            log.add(applyOne(s, currentJars.get(s.plugin()), pluginsDir, updateFolder, keep));
+            List<Path> old = installed.getOrDefault(s.plugin().toLowerCase(Locale.ROOT), List.of());
+            log.add(applyOne(s, old, pluginsDir, updateFolder, keep));
         }
         return log;
     }
 
-    private String applyOne(Staged s, Path current, Path pluginsDir, Path updateFolder, int keep) {
+    /** Plugin name (lower case) to the jars directly in {@code pluginsDir} that declare it. */
+    static Map<String, List<Path>> jarsByPluginName(Path pluginsDir) {
+        Map<String, List<Path>> out = new HashMap<>();
+        try (DirectoryStream<Path> jars = Files.newDirectoryStream(pluginsDir, "*.jar")) {
+            for (Path jar : jars) {
+                if (!Files.isRegularFile(jar)) {
+                    continue;
+                }
+                try {
+                    String name = JarInfo.read(jar).name().toLowerCase(Locale.ROOT);
+                    out.computeIfAbsent(name, k -> new ArrayList<>()).add(jar);
+                } catch (IOException notAPlugin) {
+                    // not ours to touch
+                }
+            }
+        } catch (IOException e) {
+            return out;
+        }
+        return out;
+    }
+
+    private String applyOne(Staged s, List<Path> oldJars, Path pluginsDir, Path updateFolder, int keep) {
         Path jar = staged.resolve(s.plugin() + ".jar");
         Path target = pluginsDir.resolve(s.fileName());
         String what = s.plugin() + " " + (s.from() == null ? "" : s.from() + " -> ") + s.to();
         try {
-            if (current != null && Files.exists(current)) {
+            for (Path current : oldJars) {
                 backup(s.plugin(), current, keep);
+            }
+            for (Path current : oldJars) {
                 try {
                     Files.delete(current);
                 } catch (IOException locked) {
