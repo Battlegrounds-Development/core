@@ -3,6 +3,7 @@ version: '${version}'
 
 main: me.remag501.core.CorePlugin
 api-version: '1.21'
+website: https://github.com/Battlegrounds-Development/core
 
 commands:
   bgs:
@@ -11,3 +12,8 @@ commands:
 
 depend:
   - Oraxen
+
+permissions:
+  bgs.update:
+    description: See BGS plugin update status and get update notices on join.
+    default: op
