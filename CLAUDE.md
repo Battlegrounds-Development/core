@@ -1,0 +1,18 @@
+# core (BGSCore + core-api)
+
+BGSCore is the shared engine of the Battlegrounds (BGS) Paper 1.21.8 server. It is a two-module Gradle build:
+- `core-api/`: the public API (`me.remag501:core-api`), service interfaces plus `BGSApi`. Every other BGS plugin compiles against it (`compileOnly`).
+- `core-plugin/`: the BGSCore server plugin (`BGSCore.jar`). It implements the services and bundles the core-api classes.
+
+Build and test (Java 21; GitHub Packages needs a token):
+```bash
+export JAVA_HOME=$(/usr/libexec/java_home -v 21)
+export GITHUB_ACTOR=<github-user> GITHUB_TOKEN=$(gh auth token)
+./gradlew build    # both modules: compile, tests, Checkstyle, plugin.yml validation, jar
+```
+
+Knowledge files (read the relevant ones before changing code):
+- `.claude/knowledge/architecture.md`: modules, services, threading, lifecycle, how plugins consume core-api, release flow
+- `.claude/knowledge/decisions.md`: settled owner decisions for core
+- `.claude/knowledge/gotchas.md`: known pitfalls with file:line
+- `.claude/knowledge/conventions.md`: org-wide conventions (same in every repo)
