@@ -9,9 +9,6 @@ import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
-import org.bukkit.event.EventHandler;
-import org.bukkit.event.Listener;
-import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
@@ -32,7 +29,7 @@ import java.util.logging.Level;
  * is sent to players. A failed check never affects the server: it is logged and shown in
  * {@code /bgs update}.
  */
-public final class UpdateManager implements Listener {
+public final class UpdateManager {
 
     public static final String PERMISSION = "bgs.update";
 
@@ -64,7 +61,6 @@ public final class UpdateManager implements Listener {
             core.getLogger().info("Updater disabled in config.yml (updater.enabled: false).");
             return;
         }
-        Bukkit.getPluginManager().registerEvents(this, core);
         if (config.checkOnStartup()) {
             // One tick later, so every plugin has finished enabling and reports its real version.
             Bukkit.getScheduler().runTask(core, () -> checkNow(this::logSummary));
@@ -121,11 +117,10 @@ public final class UpdateManager implements Listener {
         lines.forEach(core.getLogger()::info);
     }
 
-    @EventHandler
-    public void onJoin(PlayerJoinEvent event) {
-        Player player = event.getPlayer();
+    /** Called by {@link UpdateListener} when a player joins: tells admins about pending updates. */
+    public void notifyOnJoin(Player player) {
         Report report = lastReport.get();
-        if (!config.notifyAdminsOnJoin() || report == null || report.actionable().isEmpty()
+        if (!config.enabled() || !config.notifyAdminsOnJoin() || report == null || report.actionable().isEmpty()
                 || !player.hasPermission(PERMISSION)) {
             return;
         }
