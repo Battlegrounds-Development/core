@@ -19,7 +19,9 @@ Packages: API in `me.remag501.core.api.*`, implementation in `me.remag501.core.i
 2. Starts `HeartbeatService` with `runTaskTimer(this, 0, 1)`: one main-thread tick drives every core task.
 3. Registers the Oraxen mechanic factory `bgs` (`BgsMechanicFactory`), and again on `OraxenNativeMechanicsRegisteredEvent`, then reloads Oraxen items.
 4. Registers every service with the `ServicesManager` at `ServicePriority.Normal`.
-5. Sets `/bgs` executor and tab completer to `CommandManager`; registers `GlobalListener` and `CombatMathListener`.
+5. Sets `/bgs` executor and tab completer to `CommandManager`; registers `GlobalListener` and `CombatMathListener` (and `UpdateListener` once core#12 merges).
+
+**Listeners inside Core:** every Bukkit listener is its own class (`*Listener`, implementing `Listener`) that only forwards events to a manager. `CorePlugin.onEnable` registers them all with `getServer().getPluginManager().registerEvents(...)`. Managers never implement `Listener` or register themselves. `EventService` (`BGSApi.events()`) is for plugins outside Core, not for Core's own code.
 
 `onDisable` only clears the task registry; Bukkit unregisters services, listeners and the heartbeat.
 

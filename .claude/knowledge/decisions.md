@@ -17,6 +17,7 @@ Settled by the owner (2026-12-19) or confirmed by PRs. Don't re-ask these.
 - Each event subscription runs **exactly once** per event (core#8). Effects that were tuned around double firing get retuned, not preserved.
 - Task keys match by **exact** category, not prefix (core#9). `delay(0, ...)` runs on the next tick.
 - Subscriptions and tasks are dropped when the plugin that created them disables (core#8, core#9).
+- Inside Core, listeners are separate `*Listener` classes registered in `CorePlugin.onEnable`, like `GlobalListener` and `CombatMathListener`. A manager never implements `Listener` or calls `registerEvents` on itself. `EventService` is for plugins outside Core (owner review on core#12).
 
 ## API and releases
 - `core-api` changes are additive where possible (`default` methods), so plugins pinned to `core-api:1.0.0` keep compiling. Breaking changes mean a fleet-wide major bump.
