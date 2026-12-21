@@ -54,6 +54,8 @@ class UpdateManagerTest {
             default -> List.of();
         });
         manager.start();
+        // CorePlugin registers this in onEnable; the mock plugin needs it done here.
+        server.getPluginManager().registerEvents(new UpdateListener(manager), core);
     }
 
     @AfterEach

@@ -23,6 +23,7 @@ import me.remag501.core.internal.event.GlobalListener;
 import me.remag501.core.internal.command.CommandManager;
 import me.remag501.core.internal.task.HeartbeatService;
 import me.remag501.core.internal.task.TaskRegistry;
+import me.remag501.core.internal.update.UpdateListener;
 import me.remag501.core.internal.update.UpdateManager;
 import me.remag501.core.internal.update.UpdaterConfig;
 import me.remag501.core.internal.weapon.WeaponManager;
@@ -108,6 +109,7 @@ public class CorePlugin extends JavaPlugin {
 
         getServer().getPluginManager().registerEvents(new GlobalListener(eventRegistry), this);
         getServer().getPluginManager().registerEvents(new CombatMathListener(combatManager), this);
+        getServer().getPluginManager().registerEvents(new UpdateListener(updateManager), this);
 
         getLogger().info("BGS Core Engine: Services Registered.");
     }
