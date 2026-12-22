@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
-/** {@code /bgs update [check | <plugin|all> [version|latest|rc]]}. */
+/** {@code /bgs update [check | <plugin|all> [version|latest]]}. */
 public final class UpdateCommand implements CommandExecutor, TabCompleter {
 
     private final UpdateManager updates;
@@ -29,7 +29,7 @@ public final class UpdateCommand implements CommandExecutor, TabCompleter {
     @Override
     public boolean onCommand(CommandSender sender, Command cmd, String label, String[] args) {
         if (args.length == 0) {
-            UpdateCommandUtil.showStatus(updates, sender);
+            showStatus(sender);
             return true;
         }
         String first = args[0].toLowerCase(Locale.ROOT);
@@ -59,6 +59,17 @@ public final class UpdateCommand implements CommandExecutor, TabCompleter {
         return List.of();
     }
 
+    /** The status table, after a check if there's no result yet. */
+    private void showStatus(CommandSender sender) {
+        Optional<Report> report = updates.lastReport();
+        if (report.isEmpty()) {
+            sender.sendMessage(UpdateMessageUtil.info("Checking GitHub…"));
+            updates.checkNow(r -> UpdateMessageUtil.statusTable(r, false).forEach(sender::sendMessage));
+            return;
+        }
+        UpdateMessageUtil.statusTable(report.get(), updates.isChecking()).forEach(sender::sendMessage);
+    }
+
     private void manualUpdate(CommandSender sender, Report report, String which, String version) {
         if (which.equals("all")) {
             List<PluginStatus> todo = report.actionable();
@@ -79,8 +90,6 @@ public final class UpdateCommand implements CommandExecutor, TabCompleter {
         Optional<ReleaseInfo> target;
         if (version == null || version.equalsIgnoreCase("latest")) {
             target = s.target();
-        } else if (version.equalsIgnoreCase("rc")) {
-            target = s.releases().stream().findFirst();
         } else {
             Optional<Version> wanted = Version.parse(version);
             target = wanted.flatMap(v -> s.releases().stream().filter(r -> r.version().equals(v)).findFirst());

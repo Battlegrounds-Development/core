@@ -34,9 +34,9 @@ Shared services (events, tasks, commands, abilities, combat stats, namespaces, O
 | Command | Description |
 |---|---|
 | `/bgs <subcommand>` | Main command for the BGS suite; plugins register their own subcommands |
-| `/bgs update` (or `/bgs status`) | Status of every installed BGS plugin against its GitHub releases |
+| `/bgs update` | Status of every installed BGS plugin against its GitHub releases |
 | `/bgs update check` | Ask GitHub again now |
-| `/bgs update <plugin\|all> [version\|latest\|rc]` | Link to the jar for that version (in-game installs come in the next update) |
+| `/bgs update <plugin\|all> [version\|latest]` | Link to the jar for that version (in-game installs come in the next update) |
 | `/bgs versions <plugin> [page]` | Every release of a plugin, with the installed and pinned ones marked |
 
 The update commands need `bgs.update` (default: op). Admins with it are told about updates when they join.
