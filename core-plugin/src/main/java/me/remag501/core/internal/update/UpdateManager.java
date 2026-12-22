@@ -631,7 +631,7 @@ public final class UpdateManager {
 
     private java.util.Set<String> installedPluginNames() {
         java.util.Set<String> out = new java.util.HashSet<>();
-        for (Plugin p : Bukkit.getPluginManager().getPlugins()) {
+        for (Plugin p : server.plugins().getPlugins()) {
             out.add(p.getName());
         }
         return out;
