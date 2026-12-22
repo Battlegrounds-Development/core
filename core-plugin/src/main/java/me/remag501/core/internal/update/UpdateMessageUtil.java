@@ -17,17 +17,17 @@ import java.util.List;
 import java.util.Locale;
 
 /** Every text the updater shows: console lines and in-game components. */
-final class UpdateMessages {
+public final class UpdateMessageUtil {
 
-    static final Component PREFIX = Component.text("[BGS] ", NamedTextColor.GOLD);
+    public static final Component PREFIX = Component.text("[BGS] ", NamedTextColor.GOLD);
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("yyyy-MM-dd").withZone(ZoneOffset.UTC);
     private static final int PAGE_SIZE = 8;
 
-    private UpdateMessages() {
+    private UpdateMessageUtil() {
     }
 
     /** Lines for the server log after a check. Empty when there's nothing to say. */
-    static List<String> consoleSummary(Report report) {
+    public static List<String> consoleSummary(Report report) {
         List<String> lines = new ArrayList<>();
         List<PluginStatus> todo = report.actionable();
         if (!todo.isEmpty()) {
@@ -52,7 +52,7 @@ final class UpdateMessages {
     }
 
     /** Short message for an admin who just joined. */
-    static Component joinNotice(Report report) {
+    public static Component joinNotice(Report report) {
         List<PluginStatus> todo = report.actionable();
         Component msg = PREFIX.append(Component.text(
                 todo.size() == 1 ? "1 plugin update available: " : todo.size() + " plugin updates available: ",
@@ -70,7 +70,7 @@ final class UpdateMessages {
     }
 
     /** The {@code /bgs update} status table. */
-    static List<Component> statusTable(Report report, boolean checking) {
+    public static List<Component> statusTable(Report report, boolean checking) {
         List<Component> out = new ArrayList<>();
         out.add(PREFIX.append(Component.text("Plugin status", NamedTextColor.YELLOW))
                 .append(Component.text("  (checked " + ago(report.checkedAt()) + ") ", NamedTextColor.GRAY))
@@ -112,7 +112,7 @@ final class UpdateMessages {
     }
 
     /** The {@code /bgs versions <plugin>} list. */
-    static List<Component> versions(PluginStatus s, int page) {
+    public static List<Component> versions(PluginStatus s, int page) {
         List<Component> out = new ArrayList<>();
         List<ReleaseInfo> all = s.releases();
         int pages = Math.max(1, (all.size() + PAGE_SIZE - 1) / PAGE_SIZE);
@@ -147,7 +147,7 @@ final class UpdateMessages {
     }
 
     /** Phase 1 answer to {@code /bgs update <plugin> [version]}: where to get the jar. */
-    static Component manualDownload(BgsPluginRegistry.BgsPlugin plugin, ReleaseInfo r) {
+    public static Component manualDownload(BgsPluginRegistry.BgsPlugin plugin, ReleaseInfo r) {
         ReleaseInfo.Asset jar = r.jar().orElseThrow();
         return PREFIX.append(Component.text("In-game installs come in the next BGSCore update. Get ", NamedTextColor.YELLOW))
                 .append(link(jar.name(), jar.downloadUrl(), "Download " + jar.name()))
@@ -156,11 +156,11 @@ final class UpdateMessages {
                 .append(link("[Release notes]", r.pageUrl(), "Open the release on GitHub"));
     }
 
-    static Component info(String text) {
+    public static Component info(String text) {
         return PREFIX.append(Component.text(text, NamedTextColor.YELLOW));
     }
 
-    static Component error(String text) {
+    public static Component error(String text) {
         return PREFIX.append(Component.text(text, NamedTextColor.RED));
     }
 

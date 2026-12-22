@@ -26,6 +26,9 @@ import me.remag501.core.internal.task.TaskRegistry;
 import me.remag501.core.internal.update.GitHubClient;
 import me.remag501.core.internal.update.UpdateListener;
 import me.remag501.core.internal.update.UpdateManager;
+import me.remag501.core.internal.update.command.StatusCommand;
+import me.remag501.core.internal.update.command.UpdateCommand;
+import me.remag501.core.internal.update.command.VersionsCommand;
 import me.remag501.core.internal.update.UpdaterConfig;
 import me.remag501.core.internal.weapon.WeaponManager;
 import org.bukkit.Bukkit;
@@ -107,10 +110,9 @@ public class CorePlugin extends JavaPlugin {
                 getDataFolder().toPath().resolve("updater-cache.json"));
         updateManager = new UpdateManager(getLogger(), taskManager, getServer().getPluginManager(),
                 UpdaterConfig.from(getConfig().getConfigurationSection("updater")), github::releases);
-        UpdateManager.UpdateCommand updateCommand = updateManager.new UpdateCommand();
-        commandManager.registerSubcommand("update", updateCommand, UpdateManager.PERMISSION);
-        commandManager.registerSubcommand("status", updateManager.new StatusCommand(), UpdateManager.PERMISSION);
-        commandManager.registerSubcommand("versions", updateManager.new VersionsCommand(), UpdateManager.PERMISSION);
+        commandManager.registerSubcommand("update", new UpdateCommand(updateManager), UpdateManager.PERMISSION);
+        commandManager.registerSubcommand("status", new StatusCommand(updateManager), UpdateManager.PERMISSION);
+        commandManager.registerSubcommand("versions", new VersionsCommand(updateManager), UpdateManager.PERMISSION);
         updateManager.start();
 
         getServer().getPluginManager().registerEvents(new GlobalListener(eventRegistry), this);
