@@ -108,7 +108,7 @@ public final class UpdateMessageUtil {
                     .append(link("[Release]", s.target().get().pageUrl(), "Open the release on GitHub"));
         }
         return line.append(Component.text(" "))
-                .append(button("[Versions]", "/bgs versions " + s.plugin().shortName(), "List every release"));
+                .append(button("[Versions]", "/bgs versions " + s.plugin().repo(), "List every release"));
     }
 
     /** The {@code /bgs versions <plugin>} list. */
@@ -141,7 +141,7 @@ public final class UpdateMessageUtil {
             out.add(line.append(Component.text("  ")).append(link("[Page]", r.pageUrl(), "Open on GitHub")));
         }
         if (p < pages) {
-            out.add(button(" [Next page]", "/bgs versions " + s.plugin().shortName() + " " + (p + 1), "Older releases"));
+            out.add(button(" [Next page]", "/bgs versions " + s.plugin().repo() + " " + (p + 1), "Older releases"));
         }
         return out;
     }

@@ -83,7 +83,7 @@ class UpdateManagerTest {
     /** Waits for the background check, then lets the heartbeat hand the result to the main thread. */
     private void settle() {
         long deadline = System.currentTimeMillis() + 10_000;
-        while (manager.busy() && System.currentTimeMillis() < deadline) {
+        while (manager.isChecking() && System.currentTimeMillis() < deadline) {
             Thread.onSpinWait();
         }
         server.getScheduler().performTicks(2);
