@@ -19,18 +19,6 @@ final class UpdateCommandUtil {
     private UpdateCommandUtil() {
     }
 
-    /** Shows the status table, running a check first if there's no result yet. */
-    static void showStatus(UpdateManager updates, CommandSender sender) {
-        Optional<Report> report = updates.lastReport();
-        if (report.isEmpty()) {
-            sender.sendMessage(UpdateMessageUtil.info("Checking GitHub…"));
-            updates.checkNow(r -> UpdateMessageUtil.statusTable(r, updates.staged(), false).forEach(sender::sendMessage));
-            return;
-        }
-        UpdateMessageUtil.statusTable(report.get(), updates.staged(), updates.isChecking())
-                .forEach(sender::sendMessage);
-    }
-
     /** Runs {@code action} with the last report, or after a check if there isn't one yet. */
     static void withReport(UpdateManager updates, CommandSender sender, Consumer<Report> action) {
         Optional<Report> report = updates.lastReport();
@@ -77,13 +65,13 @@ final class UpdateCommandUtil {
         return false;
     }
 
-    /** Version suggestions for a plugin: "latest", "rc", then every release. */
+    /** Version suggestions for a plugin: "latest", then every release. */
     static List<String> versionsOf(UpdateManager updates, String plugin) {
         Optional<Report> report = updates.lastReport();
         if (report.isEmpty()) {
             return List.of("latest");
         }
-        List<String> out = new ArrayList<>(List.of("latest", "rc"));
+        List<String> out = new ArrayList<>(List.of("latest"));
         report.get().find(plugin).ifPresent(s -> s.releases().forEach(r -> out.add(r.version().toString())));
         return out;
     }

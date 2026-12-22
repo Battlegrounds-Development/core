@@ -133,16 +133,16 @@ public final class UpdateMessageUtil {
         }
         if (staged != null) {
             line = line.append(Component.text(" "))
-                    .append(button("[Cancel]", "/bgs update cancel " + s.plugin().shortName(), "Un-stage this update"));
+                    .append(button("[Cancel]", "/bgs update cancel " + s.plugin().repo(), "Un-stage this update"));
         } else if (s.actionable() && s.target().isPresent()) {
             line = line.append(Component.text(" "))
-                    .append(button("[Update]", "/bgs update " + s.plugin().shortName(),
+                    .append(button("[Update]", "/bgs update " + s.plugin().repo(),
                             "Download and stage " + s.target().get().version() + "; applies on restart"))
                     .append(Component.text(" "))
                     .append(link("[Release]", s.target().get().pageUrl(), "Open the release notes on GitHub"));
         }
         return line.append(Component.text(" "))
-                .append(button("[Versions]", "/bgs versions " + s.plugin().shortName(), "List every release"));
+                .append(button("[Versions]", "/bgs versions " + s.plugin().repo(), "List every release"));
     }
 
     /** The {@code /bgs versions <plugin>} list. */
@@ -177,13 +177,13 @@ public final class UpdateMessageUtil {
                 line = line.append(Component.text("  ⏳ staged", NamedTextColor.GOLD));
             } else if (!installed) {
                 line = line.append(Component.text("  ")).append(button("[Install]",
-                        "/bgs update " + s.plugin().shortName() + " " + r.version(),
+                        "/bgs update " + s.plugin().repo() + " " + r.version(),
                         "Download and stage " + r.version() + "; applies on restart"));
             }
             out.add(line.append(Component.text("  ")).append(link("[Page]", r.pageUrl(), "Open on GitHub")));
         }
         if (p < pages) {
-            out.add(button(" [Next page]", "/bgs versions " + s.plugin().shortName() + " " + (p + 1), "Older releases"));
+            out.add(button(" [Next page]", "/bgs versions " + s.plugin().repo() + " " + (p + 1), "Older releases"));
         }
         return out;
     }

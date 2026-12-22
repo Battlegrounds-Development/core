@@ -29,11 +29,10 @@ public final class UpdaterSettings {
 
     /**
      * Pins {@code repo} to {@code version} ({@code null} removes the pin), saves config.yml and
-     * returns the reloaded settings. A pin set by plugin name is dropped, so the two can't disagree.
+     * returns the reloaded settings.
      */
-    public UpdaterConfig savePin(String repo, String pluginName, String version) {
+    public UpdaterConfig savePin(String repo, String version) {
         ConfigurationSection cfg = root.get();
-        cfg.set("updater.pins." + pluginName.toLowerCase(Locale.ROOT), null);
         cfg.set("updater.pins." + repo.toLowerCase(Locale.ROOT), version); // null removes it
         save.run();
         return load();

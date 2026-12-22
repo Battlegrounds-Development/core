@@ -6,7 +6,6 @@ import me.remag501.core.internal.task.TaskManager;
 import me.remag501.core.internal.task.TaskRegistry;
 import me.remag501.core.internal.update.command.PinCommand;
 import me.remag501.core.internal.update.command.RollbackCommand;
-import me.remag501.core.internal.update.command.StatusCommand;
 import me.remag501.core.internal.update.command.UnpinCommand;
 import me.remag501.core.internal.update.command.UpdateCommand;
 import me.remag501.core.internal.update.command.VersionsCommand;
@@ -15,6 +14,7 @@ import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -25,6 +25,9 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 import org.mockbukkit.mockbukkit.plugin.PluginMock;
 
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -64,9 +67,11 @@ class UpdateManagerTest {
                 github.release("armor", "1.2.0", "BGSArmor-1.2.0.jar", TestJars.pluginJar("BGSArmor", "1.2.0")));
         List<ReleaseInfo> coreReleases = List.of(
                 github.release("core", "1.0.0", "BGSCore-1.0.0.jar", TestJars.pluginJar("BGSCore", "1.0.0")));
-        // No startup or periodic check: each test runs its own.
-        core.getConfig().set("updater.check-on-startup", false);
-        core.getConfig().set("updater.check-interval-hours", 0);
+        // Bukkit gives a plugin's config the jar's config.yml as defaults; the mock plugin needs it done here.
+        try (Reader defaults = new InputStreamReader(
+                UpdateManagerTest.class.getResourceAsStream("/config.yml"), StandardCharsets.UTF_8)) {
+            core.getConfig().setDefaults(YamlConfiguration.loadConfiguration(defaults));
+        }
         // Core's task system, as CorePlugin wires it: the heartbeat runs every tick.
         TaskRegistry registry = new TaskRegistry();
         HeartbeatService heartbeat = new HeartbeatService(new AbilityManager(), registry);
@@ -81,7 +86,7 @@ class UpdateManagerTest {
             case "core" -> coreReleases;
             default -> List.of();
         }, new Installer(new Downloader(github.orgPrefix(), "test"), new StagingArea(core.getDataFolder().toPath())));
-        manager.start();
+        // No start(): each test runs its own check.
         // CorePlugin registers this in onEnable; the mock plugin needs it done here.
         server.getPluginManager().registerEvents(new UpdateListener(manager), core);
     }
@@ -183,7 +188,7 @@ class UpdateManagerTest {
         PlayerMock admin = op();
         var update = new UpdateCommand(manager);
 
-        List<String> status = run(admin, new StatusCommand(manager));
+        List<String> status = run(admin, new UpdateCommand(manager));
         assertTrue(has(status, "BGSArmor 1.3.0", "1.3.1 available", "[Update]"), status.toString());
         assertTrue(has(status, "BGSCore 1.0.0", "up to date"));
 
@@ -192,7 +197,7 @@ class UpdateManagerTest {
         assertTrue(has(staged, "Restart the server to apply"));
         assertEquals("1.3.1", manager.area().get("BGSArmor").orElseThrow().to());
 
-        assertTrue(has(run(admin, new StatusCommand(manager)), "1.3.1 staged"));
+        assertTrue(has(run(admin, new UpdateCommand(manager)), "1.3.1 staged"));
         assertTrue(has(run(admin, new VersionsCommand(manager), "armor"), "1.3.1", "staged"));
         assertTrue(has(run(admin, update, "armor"), "already staged"));
         assertTrue(has(run(admin, update, "all"), "Nothing new to stage"));
@@ -208,7 +213,7 @@ class UpdateManagerTest {
         PlayerMock admin = op();
         var update = new UpdateCommand(manager);
 
-        assertTrue(has(run(admin, update, "armor", "rc"), "BGSArmor 1.4.0-rc.1 staged"));
+        assertTrue(has(run(admin, update, "armor", "1.4.0-rc.1"), "BGSArmor 1.4.0-rc.1 staged"));
         List<String> down = run(admin, update, "armor", "1.2.0");
         assertTrue(has(down, "Downgrading BGSArmor 1.3.0 -> 1.2.0"), down.toString());
         assertTrue(has(down, "BGSArmor 1.2.0 staged"));
@@ -245,7 +250,7 @@ class UpdateManagerTest {
         assertEquals("1.3.0", core.getConfig().getString("updater.pins.armor"));
         settle();
         assertTrue(manager.lastReport().orElseThrow().actionable().isEmpty(), "pinned on the installed version");
-        assertTrue(has(run(admin, new StatusCommand(manager)), "pinned to 1.3.0"));
+        assertTrue(has(run(admin, new UpdateCommand(manager)), "pinned to 1.3.0"));
 
         assertTrue(has(run(admin, new PinCommand(manager), "armor", "1.2.0"), "isn't installed yet"));
         assertTrue(has(run(admin, new UpdateCommand(manager), "all"), "BGSArmor 1.2.0 staged"),

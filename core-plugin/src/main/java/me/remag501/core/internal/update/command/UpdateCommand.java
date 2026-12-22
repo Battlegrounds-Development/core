@@ -1,5 +1,6 @@
 package me.remag501.core.internal.update.command;
 
+import me.remag501.core.internal.update.UpdateChecker.Report;
 import me.remag501.core.internal.update.UpdateManager;
 import me.remag501.core.internal.update.UpdateMessageUtil;
 import org.bukkit.command.Command;
@@ -10,6 +11,7 @@ import org.bukkit.command.TabCompleter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 /** {@code /bgs update [check | cancel <plugin|all> | <plugin|all> [version|latest|rc]]}. */
 public final class UpdateCommand implements CommandExecutor, TabCompleter {
@@ -24,7 +26,7 @@ public final class UpdateCommand implements CommandExecutor, TabCompleter {
     @Override
     public boolean onCommand(CommandSender sender, Command cmd, String label, String[] args) {
         if (args.length == 0) {
-            UpdateCommandUtil.showStatus(updates, sender);
+            showStatus(sender);
             return true;
         }
         String first = args[0].toLowerCase(Locale.ROOT);
@@ -68,5 +70,17 @@ public final class UpdateCommand implements CommandExecutor, TabCompleter {
             return UpdateCommandUtil.filter(UpdateCommandUtil.versionsOf(updates, args[0]), args[1]);
         }
         return List.of();
+    }
+
+    /** The status table, after a check if there's no result yet. */
+    private void showStatus(CommandSender sender) {
+        Optional<Report> report = updates.lastReport();
+        if (report.isEmpty()) {
+            sender.sendMessage(UpdateMessageUtil.info("Checking GitHub…"));
+            updates.checkNow(r -> UpdateMessageUtil.statusTable(r, updates.staged(), false).forEach(sender::sendMessage));
+            return;
+        }
+        UpdateMessageUtil.statusTable(report.get(), updates.staged(), updates.isChecking())
+                .forEach(sender::sendMessage);
     }
 }

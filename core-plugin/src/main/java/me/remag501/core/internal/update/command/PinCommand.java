@@ -36,6 +36,6 @@ public final class PinCommand implements CommandExecutor, TabCompleter {
             return UpdateCommandUtil.filter(updates.pluginNames(), args[0]);
         }
         return args.length == 2 ? UpdateCommandUtil.filter(UpdateCommandUtil.versionsOf(updates, args[0]).stream()
-                .filter(v -> !v.equals("latest") && !v.equals("rc")).toList(), args[1]) : List.of();
+                .filter(v -> !v.equals("latest")).toList(), args[1]) : List.of();
     }
 }

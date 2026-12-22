@@ -32,7 +32,6 @@ import me.remag501.core.internal.update.UpdateListener;
 import me.remag501.core.internal.update.UpdateManager;
 import me.remag501.core.internal.update.command.PinCommand;
 import me.remag501.core.internal.update.command.RollbackCommand;
-import me.remag501.core.internal.update.command.StatusCommand;
 import me.remag501.core.internal.update.command.UnpinCommand;
 import me.remag501.core.internal.update.command.UpdateCommand;
 import me.remag501.core.internal.update.command.VersionsCommand;
@@ -117,7 +116,7 @@ public class CorePlugin extends JavaPlugin {
         //    (staged updates are swapped in from onDisable when the server stops)
         String userAgent = "BGSCore-Updater/" + getPluginMeta().getVersion();
         Path dataFolder = getDataFolder().toPath();
-        GitHubClient github = new GitHubClient(GitHubClient.API, userAgent, dataFolder.resolve("updater-cache.json"));
+        GitHubClient github = new GitHubClient(GitHubClient.API, userAgent);
         Installer installer = new Installer(new Downloader(Downloader.RELEASE_PREFIX, userAgent),
                 new StagingArea(dataFolder));
         ServerHooks serverHooks = new ServerHooks(getServer().getPluginManager(), getServer()::isStopping,
@@ -125,7 +124,6 @@ public class CorePlugin extends JavaPlugin {
         updateManager = new UpdateManager(getLogger(), taskManager, serverHooks,
                 new UpdaterSettings(this::getConfig, this::saveConfig), github::releases, installer);
         commandManager.registerSubcommand("update", new UpdateCommand(updateManager), UpdateManager.PERMISSION);
-        commandManager.registerSubcommand("status", new StatusCommand(updateManager), UpdateManager.PERMISSION);
         commandManager.registerSubcommand("versions", new VersionsCommand(updateManager), UpdateManager.PERMISSION);
         commandManager.registerSubcommand("pin", new PinCommand(updateManager), UpdateManager.INSTALL_PERMISSION);
         commandManager.registerSubcommand("unpin", new UnpinCommand(updateManager), UpdateManager.INSTALL_PERMISSION);

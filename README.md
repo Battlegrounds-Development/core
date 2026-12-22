@@ -61,7 +61,7 @@ Settings are under `updater:` in `plugins/BGSCore/config.yml`:
 - **`keep-backups`**: how many replaced jars to keep per plugin (default 3).
 - **`enabled` and `check-interval-hours`**: turn the updater off, or change how often it re-checks (0 = startup only).
 
-Only releases on BGSCore's major version are offered (see [versioning](https://github.com/Battlegrounds-Development/build-logic/blob/main/docs/versioning.md)). GitHub is asked at most once per plugin per check, and unchanged answers are cached in `plugins/BGSCore/updater-cache.json`, so the 60-requests-per-hour limit for anonymous clients is never close.
+Only releases on BGSCore's major version are offered (see [versioning](https://github.com/Battlegrounds-Development/build-logic/blob/main/docs/versioning.md)). GitHub is asked once per plugin per check; answers that haven't changed since the last check don't count against GitHub's 60-requests-per-hour limit for anonymous clients.
 
 ## For plugin developers
 
