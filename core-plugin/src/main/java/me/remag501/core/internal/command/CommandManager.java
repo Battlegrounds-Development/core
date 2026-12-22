@@ -18,10 +18,7 @@ public class CommandManager implements CommandService, CommandExecutor, TabCompl
         registerSubcommand(label, executor, null);
     }
 
-    /**
-     * Registers a subcommand that only senders with {@code permission} can run or see in tab
-     * completion. Core's own commands use this; other plugins go through {@link CommandService}.
-     */
+    @Override
     public void registerSubcommand(String label, CommandExecutor executor, String permission) {
         String key = label.toLowerCase(Locale.ROOT);
         subcommands.put(key, executor);
