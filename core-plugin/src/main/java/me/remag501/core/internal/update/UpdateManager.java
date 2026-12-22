@@ -2,14 +2,21 @@ package me.remag501.core.internal.update;
 
 import me.remag501.core.internal.task.TaskManager;
 import me.remag501.core.internal.update.BgsPluginRegistry.BgsPlugin;
+import me.remag501.core.internal.update.Installer.InstallException;
+import me.remag501.core.internal.update.StagingArea.Staged;
 import me.remag501.core.internal.update.UpdateChecker.PluginStatus;
 import me.remag501.core.internal.update.UpdateChecker.Report;
+import net.kyori.adventure.text.Component;
+import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
-import org.bukkit.plugin.PluginManager;
 
+import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
@@ -18,44 +25,56 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * Bukkit side of the updater (phase 1: check and notify, no downloads).
+ * Bukkit side of the updater.
  *
- * <p>Checks run off the main thread; results are handed back to the main thread before anything
- * is sent to players. A failed check never affects the server: it is logged and shown in
- * {@code /bgs update}.
+ * <ul>
+ *   <li>Checks run off the main thread; results go back to the main thread before anything is
+ *       sent to players. A failed check never affects the server.</li>
+ *   <li>Installs only happen when an admin runs a command (never on their own). A jar is
+ *       downloaded and verified off the main thread, staged in {@code plugins/BGSCore/updates},
+ *       and swapped in when the server stops.</li>
+ * </ul>
  */
 public final class UpdateManager {
 
     public static final String PERMISSION = "bgs.update";
+    public static final String INSTALL_PERMISSION = "bgs.update.install";
 
     private static final String PERIODIC_CHECK = "updater-periodic-check";
 
     private final Logger logger;
+    private final UpdaterSettings settings;
     private final TaskManager tasks;
-    private final PluginManager plugins;
-    private final UpdaterConfig config;
+    private final ServerHooks server;
+    private volatile UpdaterConfig config;
     private final BgsPluginRegistry registry;
     private final UpdateChecker checker;
+    private final Installer installer;
     private final AtomicReference<Report> lastReport = new AtomicReference<>();
     private final AtomicBoolean checking = new AtomicBoolean();
+    private final AtomicBoolean installing = new AtomicBoolean();
 
     /**
      * Everything is passed in by {@code CorePlugin}; the updater never holds the plugin itself.
      *
-     * @param logger  where to log check results
-     * @param tasks   Core's task system: every delay, repeat and off-main-thread step goes through it
-     * @param plugins where to read the installed plugins from
-     * @param lookup  answers "which releases does this repo have": a {@link GitHubClient} on the
-     *                server, a fake in tests
+     * @param logger    where to log checks and installs
+     * @param tasks     Core's task system: every delay, repeat and off-main-thread step goes through it
+     * @param server    what the updater needs from the server
+     * @param settings  the {@code updater:} section of config.yml, and where pins are saved
+     * @param lookup    answers "which releases does this repo have": a {@link GitHubClient} on the
+     *                  server, a fake in tests
+     * @param installer downloads, verifies and stages jars
      */
-    public UpdateManager(Logger logger, TaskManager tasks, PluginManager plugins, UpdaterConfig config,
-                         UpdateChecker.ReleaseLookup lookup) {
+    public UpdateManager(Logger logger, TaskManager tasks, ServerHooks server, UpdaterSettings settings,
+                         UpdateChecker.ReleaseLookup lookup, Installer installer) {
         this.logger = logger;
         this.tasks = tasks;
-        this.plugins = plugins;
-        this.config = config;
+        this.server = server;
+        this.settings = settings;
+        this.config = settings.load();
         this.registry = new BgsPluginRegistry();
         this.checker = new UpdateChecker(lookup);
+        this.installer = installer;
     }
 
     /** Starts the startup check and the periodic re-check, as configured. */
@@ -63,6 +82,11 @@ public final class UpdateManager {
         if (!config.enabled()) {
             logger.info("Updater disabled in config.yml (updater.enabled: false).");
             return;
+        }
+        List<Staged> staged = installer.area().list();
+        if (!staged.isEmpty()) {
+            logger.info(staged.size() + " update(s) still staged; they apply when the server stops: "
+                    + String.join(", ", staged.stream().map(s -> s.plugin() + " " + s.to()).toList()));
         }
         // One tick later, so every plugin has finished enabling and reports its real version.
         tasks.delay(1, () -> checkNow(this::logSummary));
@@ -75,8 +99,27 @@ public final class UpdateManager {
         }
     }
 
+    /**
+     * Called from BGSCore's onDisable. When the server is stopping (not on /reload), staged
+     * updates are swapped in. BGSCore is disabled after every plugin that depends on it.
+     */
     public void stop() {
         tasks.stopTask(TaskManager.CORE_OWNER, PERIODIC_CHECK);
+        if (installer.area().list().isEmpty()) {
+            return;
+        }
+        if (!server.stopping().getAsBoolean()) {
+            logger.info("Staged updates are kept; they apply when the server stops (not on reload).");
+            return;
+        }
+        applyStaged();
+    }
+
+    void applyStaged() {
+        // The old jars are found in plugins/ by their plugin.yml name (see StagingArea#apply).
+        // Paper's plugins/update folder: a jar there replaces the same-named jar at the next start.
+        installer.area().apply(server.pluginsFolder(), server.updateFolder(), config.keepBackups())
+                .forEach(logger::info);
     }
 
     /** Runs a check off the main thread; {@code done} is called on the main thread. */
@@ -85,34 +128,41 @@ public final class UpdateManager {
             return;
         }
         List<BgsPlugin> plugins = installedPlugins(); // plugin list is read on the main thread
+        UpdaterConfig cfg = config;
         tasks.async(() -> {
             Report report;
             try {
-                report = checker.check(plugins, config);
+                report = checker.check(plugins, cfg);
             } catch (RuntimeException e) {
                 logger.log(Level.WARNING, "Update check failed", e);
                 checking.set(false);
                 return;
             }
             lastReport.set(report);
-            // Queue the result before clearing the flag, so "not busy" means the result is on its way.
             tasks.runOnMain(() -> done.accept(report));
-            checking.set(false);
+            checking.set(false); // after the reply is queued, so "not busy" means "reply on its way"
         });
     }
 
     private List<BgsPlugin> installedPlugins() {
         List<BgsPluginRegistry.Installed> installed = new ArrayList<>();
-        for (Plugin p : plugins.getPlugins()) {
+        for (Plugin p : server.plugins().getPlugins()) {
             var meta = p.getPluginMeta();
             installed.add(new BgsPluginRegistry.Installed(meta.getName(), meta.getVersion(), meta.getWebsite()));
         }
         return registry.resolve(installed);
     }
 
+    /** Staged updates, keyed by lower-case plugin name. */
+    public Map<String, Staged> staged() {
+        Map<String, Staged> out = new HashMap<>();
+        installer.area().list().forEach(s -> out.put(s.plugin().toLowerCase(Locale.ROOT), s));
+        return out;
+    }
+
     /** Writes a check's result to the server log. */
     public void logSummary(Report report) {
-        List<String> lines = UpdateMessageUtil.consoleSummary(report);
+        List<String> lines = UpdateMessageUtil.consoleSummary(report, staged());
         if (lines.isEmpty()) {
             logger.info("All " + report.plugins().size() + " BGS plugins are up to date.");
         }
@@ -122,19 +172,24 @@ public final class UpdateManager {
     /** Called by {@link UpdateListener} when a player joins: tells admins about pending updates. */
     public void notifyOnJoin(Player player) {
         Report report = lastReport.get();
-        if (!config.enabled() || report == null || report.actionable().isEmpty()
-                || !player.hasPermission(PERMISSION)) {
+        if (!config.enabled() || report == null || !player.hasPermission(PERMISSION)) {
+            return;
+        }
+        List<PluginStatus> todo = UpdateMessageUtil.notStaged(report.actionable(), staged());
+        if (todo.isEmpty()) {
             return;
         }
         // Slightly later, so it isn't buried under join messages from other plugins.
         tasks.delay(60, () -> {
             if (player.isOnline()) {
-                player.sendMessage(UpdateMessageUtil.joinNotice(report));
+                player.sendMessage(UpdateMessageUtil.joinNotice(todo, player.hasPermission(INSTALL_PERMISSION)));
             }
         });
     }
 
-    /** True while a check is running. Tests wait for this before reading results. */
+    // ------------------------------------------------------------------ used by the /bgs commands
+
+    /** True while a check is running. */
     public boolean isChecking() {
         return checking.get();
     }
@@ -148,8 +203,244 @@ public final class UpdateManager {
         return list.stream().map(BgsPlugin::repo).toList();
     }
 
+    /** Short names of the plugins with a staged update. */
+    public List<String> stagedNames() {
+        return installer.area().list().stream().map(s -> shortNameOf(s.plugin())).toList();
+    }
+
+    /** Repos that are pinned in config.yml. */
+    public List<String> pinnedRepos() {
+        return new ArrayList<>(config.pins().keySet());
+    }
+
+    /** {@code /bgs unpin}: removes the pin, then re-checks. */
+    public void unpin(CommandSender sender, PluginStatus s) {
+        if (s.pin() == null) {
+            sender.sendMessage(UpdateMessageUtil.info(s.plugin().name() + " isn't pinned."));
+            return;
+        }
+        savePin(s.plugin(), null);
+        sender.sendMessage(UpdateMessageUtil.info("Unpinned " + s.plugin().name()
+                + ". It follows the " + config.channelFor(s.plugin()).name().toLowerCase(Locale.ROOT)
+                + " channel again."));
+        checkNow(r -> { });
+    }
+
+    private Component unknown(String query) {
+        return UpdateMessageUtil.error("Unknown BGS plugin '" + query + "'. Try: "
+                + String.join(", ", pluginNames()));
+    }
+
+    /** One release to download and stage. */
+    private record Job(BgsPlugin plugin, ReleaseInfo release) {
+    }
+
+    /** {@code /bgs update <plugin|all> [version]}: downloads, verifies and stages. */
+    public void install(CommandSender sender, Report report, String which, String version) {
+        Map<String, Staged> staged = staged();
+        List<Job> jobs = new ArrayList<>();
+        if (which.equals("all")) {
+            for (PluginStatus s : UpdateMessageUtil.notStaged(report.actionable(), staged)) {
+                jobs.add(new Job(s.plugin(), s.target().orElseThrow()));
+            }
+            if (jobs.isEmpty()) {
+                sender.sendMessage(UpdateMessageUtil.info(staged.isEmpty()
+                        ? "Every BGS plugin is up to date."
+                        : "Nothing new to stage. Already staged: " + String.join(", ", staged.values().stream()
+                                .map(s -> s.plugin() + " " + s.to()).toList())));
+                return;
+            }
+        } else {
+            Optional<PluginStatus> found = report.find(which);
+            if (found.isEmpty()) {
+                sender.sendMessage(unknown(which));
+                return;
+            }
+            PluginStatus s = found.get();
+            Optional<Job> job = jobFor(sender, s, version, staged.get(key(s)));
+            if (job.isEmpty()) {
+                return;
+            }
+            jobs.add(job.get());
+        }
+        sender.sendMessage(UpdateMessageUtil.info("Downloading " + (jobs.size() == 1
+                ? jobs.get(0).plugin().name() + " " + jobs.get(0).release().version()
+                : jobs.size() + " updates") + "…"));
+        String by = sender.getName();
+        runExclusive(sender, () -> {
+            List<Component> out = new ArrayList<>();
+            int ok = 0;
+            for (Job j : jobs) {
+                try {
+                    Staged st = installer.stage(j.plugin().name(), j.plugin().repo(), j.plugin().installedText(),
+                            j.release(), by);
+                    out.add(UpdateMessageUtil.staged(st));
+                    logger.info(by + " staged " + st.plugin() + " " + st.from() + " -> " + st.to()
+                            + " (sha256 " + st.sha256() + ")");
+                    ok++;
+                } catch (InstallException e) {
+                    out.add(UpdateMessageUtil.error("Didn't stage " + j.plugin().name() + " " + j.release().version()
+                            + ": " + e.getMessage()));
+                    logger.warning("Couldn't stage " + j.plugin().name() + " " + j.release().version()
+                            + ": " + e.getMessage());
+                }
+            }
+            if (ok > 0) {
+                out.add(UpdateMessageUtil.restartHint(jobs.size() == 1 ? jobs.get(0).plugin().repo() : "all"));
+            }
+            return out;
+        });
+    }
+
+    /** Works out which release {@code /bgs update <plugin> [version]} means, with warnings. */
+    private Optional<Job> jobFor(CommandSender sender, PluginStatus s, String version, Staged alreadyStaged) {
+        if (s.state() == UpdateChecker.State.ERROR) {
+            sender.sendMessage(UpdateMessageUtil.error("Couldn't check " + s.plugin().name() + ": " + s.error()));
+            return Optional.empty();
+        }
+        Optional<ReleaseInfo> target;
+        boolean explicit = version != null && !version.equalsIgnoreCase("latest");
+        if (!explicit) {
+            target = s.target();
+        } else {
+            Optional<Version> wanted = Version.parse(version);
+            target = wanted.flatMap(v -> s.releases().stream().filter(r -> r.version().equals(v)).findFirst());
+            if (target.isEmpty()) {
+                sender.sendMessage(UpdateMessageUtil.error("No release " + version + " of " + s.plugin().name()
+                        + ". See /bgs versions " + s.plugin().repo()));
+                return Optional.empty();
+            }
+        }
+        if (target.isEmpty()) {
+            sender.sendMessage(UpdateMessageUtil.info(s.plugin().name() + " has no release to install yet."));
+            return Optional.empty();
+        }
+        ReleaseInfo r = target.get();
+        if (!explicit && !s.actionable()) {
+            sender.sendMessage(UpdateMessageUtil.info(s.plugin().name() + " " + s.plugin().installedText()
+                    + " is already up to date."));
+            return Optional.empty();
+        }
+        if (s.plugin().installed().map(r.version()::equals).orElse(false)) {
+            sender.sendMessage(UpdateMessageUtil.info(s.plugin().name() + " " + r.version() + " is already installed."));
+            return Optional.empty();
+        }
+        if (alreadyStaged != null && Version.parse(alreadyStaged.to()).map(r.version()::equals).orElse(false)) {
+            sender.sendMessage(UpdateMessageUtil.info(s.plugin().name() + " " + r.version()
+                    + " is already staged; restart to apply."));
+            return Optional.empty();
+        }
+        if (s.plugin().installed().map(v -> v.isNewerThan(r.version())).orElse(false)) {
+            sender.sendMessage(UpdateMessageUtil.warn("Downgrading " + s.plugin().name() + " "
+                    + s.plugin().installedText() + " -> " + r.version()
+                    + ": data or config written by the newer version may not load."));
+        }
+        if (s.pin() != null && Version.parse(s.pin()).map(p -> !p.equals(r.version())).orElse(true)) {
+            sender.sendMessage(UpdateMessageUtil.warn(s.plugin().name() + " is pinned to " + s.pin()
+                    + "; /bgs pin " + s.plugin().repo() + " " + r.version() + " to keep this version."));
+        }
+        return Optional.of(new Job(s.plugin(), r));
+    }
+
+    /** {@code /bgs update cancel <plugin|all>}. */
+    public void cancel(CommandSender sender, String which) {
+        if (which == null) {
+            sender.sendMessage(UpdateMessageUtil.error("Usage: /bgs update cancel <plugin|all>"));
+            return;
+        }
+        List<Staged> targets = new ArrayList<>();
+        for (Staged s : installer.area().list()) {
+            if (which.equalsIgnoreCase("all") || which.equalsIgnoreCase(s.plugin())
+                    || which.equalsIgnoreCase(s.repo())) {
+                targets.add(s);
+            }
+        }
+        if (targets.isEmpty()) {
+            sender.sendMessage(UpdateMessageUtil.info("Nothing staged for " + which + "."));
+            return;
+        }
+        for (Staged s : targets) {
+            try {
+                installer.area().cancel(s.plugin());
+                sender.sendMessage(UpdateMessageUtil.info("Cancelled " + s.plugin() + " " + s.to() + "."));
+            } catch (IOException e) {
+                sender.sendMessage(UpdateMessageUtil.error("Couldn't cancel " + s.plugin() + ": " + e.getMessage()));
+            }
+        }
+    }
+
+    /** {@code /bgs pin}: holds a plugin on a version (default: the installed one), then re-checks. */
+    public void pin(CommandSender sender, PluginStatus s, String version) {
+        String v = version != null ? version : s.plugin().installedText();
+        Optional<Version> parsed = Version.parse(v);
+        if (parsed.isEmpty()) {
+            sender.sendMessage(UpdateMessageUtil.error("'" + v + "' isn't a version. Example: /bgs pin "
+                    + s.plugin().repo() + " 1.3.0"));
+            return;
+        }
+        savePin(s.plugin(), parsed.get().toString());
+        sender.sendMessage(UpdateMessageUtil.info("Pinned " + s.plugin().name() + " to " + parsed.get()
+                + ". It won't be reported as outdated until /bgs unpin " + s.plugin().repo() + "."));
+        boolean released = s.releases().stream().anyMatch(r -> r.version().equals(parsed.get()));
+        boolean installed = s.plugin().installed().map(parsed.get()::equals).orElse(false);
+        if (!installed && released) {
+            sender.sendMessage(UpdateMessageUtil.info(parsed.get() + " isn't installed yet: /bgs update "
+                    + s.plugin().repo() + " " + parsed.get()));
+        } else if (!installed) {
+            sender.sendMessage(UpdateMessageUtil.warn(parsed.get() + " isn't a release on GitHub."));
+        }
+        checkNow(r -> { });
+    }
+
+    /** Writes a pin to config.yml (null removes it) and reloads the updater settings. */
+    private void savePin(BgsPlugin plugin, String version) {
+        config = settings.savePin(plugin.repo(), version);
+    }
+
+    /** Runs slow work (downloads, file copies) off the main thread, one job at a time. */
+    private void runExclusive(CommandSender sender, java.util.function.Supplier<List<Component>> work) {
+        if (!installing.compareAndSet(false, true)) {
+            sender.sendMessage(UpdateMessageUtil.error("Another update is being downloaded; try again in a moment."));
+            return;
+        }
+        tasks.async(() -> {
+            try {
+                List<Component> out;
+                try {
+                    out = work.get();
+                } catch (RuntimeException e) {
+                    logger.log(Level.WARNING, "Update failed", e);
+                    out = List.of(UpdateMessageUtil.error("Update failed: " + e.getMessage()));
+                }
+                List<Component> messages = out;
+                tasks.runOnMain(() -> messages.forEach(sender::sendMessage));
+            } finally {
+                installing.set(false); // after the reply is queued
+            }
+        });
+    }
+
+    private static String key(PluginStatus s) {
+        return s.plugin().name().toLowerCase(Locale.ROOT);
+    }
+
+    private String shortNameOf(String pluginName) {
+        return installedPlugins().stream().filter(p -> p.name().equalsIgnoreCase(pluginName))
+                .map(BgsPlugin::repo).findFirst()
+                .orElse(BgsPluginRegistry.DEFAULT_REPOS.getOrDefault(pluginName, pluginName));
+    }
+
     /** For tests and {@code /bgs}: the latest report, if a check has finished. */
     public Optional<Report> lastReport() {
         return Optional.ofNullable(lastReport.get());
+    }
+
+    StagingArea area() {
+        return installer.area();
+    }
+
+    /** For tests: whether a check or a download is still running. */
+    boolean busy() {
+        return checking.get() || installing.get();
     }
 }

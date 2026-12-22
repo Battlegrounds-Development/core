@@ -50,6 +50,21 @@ final class UpdateCommandUtil {
         return s;
     }
 
+    /** Runs {@code action} with a plugin's status, after the same checks as {@link #findChecked}. */
+    static void withPlugin(UpdateManager updates, CommandSender sender, String query, Consumer<PluginStatus> action) {
+        withReport(updates, sender, report -> findChecked(updates, sender, report, query).ifPresent(action));
+    }
+
+    /** True if the sender may install or change updates; tells them otherwise. */
+    static boolean requireInstall(CommandSender sender) {
+        if (sender.hasPermission(UpdateManager.INSTALL_PERMISSION)) {
+            return true;
+        }
+        sender.sendMessage(UpdateMessageUtil.error("You need " + UpdateManager.INSTALL_PERMISSION
+                + " to install or change updates."));
+        return false;
+    }
+
     /** Version suggestions for a plugin: "latest", then every release. */
     static List<String> versionsOf(UpdateManager updates, String plugin) {
         Optional<Report> report = updates.lastReport();

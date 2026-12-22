@@ -1,9 +1,9 @@
 # BGSCore configuration.
 
 updater:
-  # Check GitHub for newer releases of the installed BGS plugins at startup, and tell admins
-  # with bgs.update when they join.
-  # Phase 1: checks and tells admins; it never downloads or installs anything on its own.
+  # Check GitHub for newer releases of the installed BGS plugins and tell admins.
+  # Nothing is installed on its own: an admin runs /bgs update <plugin|all>, the jar is
+  # downloaded and checked (sha256), and it is swapped in when the server stops.
   enabled: true
   # Re-check while the server runs. 0 = only at startup.
   check-interval-hours: 6
@@ -15,3 +15,5 @@ updater:
   # Hold a plugin on an exact version, by repo name; it isn't reported as outdated while pinned, e.g.:
   #   bunker: 1.2.0
   pins: {}
+  # Replaced jars kept per plugin in plugins/BGSCore/backups/<plugin>/. To go back, stop the server and swap the jar by hand.
+  keep-backups: 3
