@@ -25,6 +25,7 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 import org.mockbukkit.mockbukkit.plugin.PluginMock;
 
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -67,21 +68,24 @@ class UpdateManagerTest {
                 github.release("perks", "1.4.0-rc.1", "BGSPerks-1.4.0-rc.1.jar",
                         TestJars.pluginJar("BGSPerks", "1.4.0-rc.1", "bgs-core-version: '1.2.0'\n")),
                 github.release("perks", "1.3.0", "BGSPerks-1.3.0.jar", TestJars.pluginJar("BGSPerks", "1.3.0")));
-        UpdaterConfig cfg = new UpdaterConfig(true, false, 0, true, UpdaterConfig.Channel.RELEASE,
-                Map.of(), Map.of(), Map.of(), 3);
+        // No startup or periodic check: each test runs its own.
+        core.getConfig().set("updater.check-on-startup", false);
+        core.getConfig().set("updater.check-interval-hours", 0);
         // Core's task system, as CorePlugin wires it: the heartbeat runs every tick.
         TaskRegistry registry = new TaskRegistry();
         HeartbeatService heartbeat = new HeartbeatService(new AbilityManager(), registry);
         heartbeat.runTaskTimer(core, 0L, 1L);
         tasks = new TaskManager(heartbeat, registry);
+        Path pluginsFolder = core.getDataFolder().toPath().toAbsolutePath().getParent();
         ServerHooks hooks = new ServerHooks(server.getPluginManager(), () -> false,
-                core.getDataFolder().toPath().toAbsolutePath().getParent().resolve("update"));
-        manager = new UpdateManager(core, tasks, hooks, cfg, repo -> switch (repo) {
+                pluginsFolder, pluginsFolder.resolve("update"));
+        manager = new UpdateManager(core.getLogger(), tasks, hooks,
+                new UpdaterSettings(core::getConfig, core::saveConfig), repo -> switch (repo) {
             case "armor" -> armor;
             case "core" -> coreReleases;
             case "perks" -> perks;
             default -> List.of();
-        }, new Downloader(github.orgPrefix(), "test"));
+        }, new Installer(new Downloader(github.orgPrefix(), "test"), new StagingArea(core.getDataFolder().toPath())));
         manager.start();
         // CorePlugin registers this in onEnable; the mock plugin needs it done here.
         server.getPluginManager().registerEvents(new UpdateListener(manager), core);

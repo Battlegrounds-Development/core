@@ -13,10 +13,8 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
-import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.IOException;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -27,6 +25,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * Bukkit side of the updater.
@@ -45,8 +44,10 @@ public final class UpdateManager {
     public static final String INSTALL_PERMISSION = "bgs.update.install";
 
     private static final String PERIODIC_CHECK = "updater-periodic-check";
+    private static final String CORE_PLUGIN = "BGSCore";
 
-    private final JavaPlugin core;
+    private final Logger logger;
+    private final UpdaterSettings settings;
     private final TaskManager tasks;
     private final ServerHooks server;
     private volatile UpdaterConfig config;
@@ -58,41 +59,37 @@ public final class UpdateManager {
     private final AtomicBoolean installing = new AtomicBoolean();
 
     /**
-     * @param tasks  Core's task system: every delay, repeat and off-main-thread step goes through it
-     * @param server what the updater needs from the server
+     * Everything is passed in by {@code CorePlugin}; the updater never holds the plugin itself.
+     *
+     * @param logger    where to log checks and installs
+     * @param tasks     Core's task system: every delay, repeat and off-main-thread step goes through it
+     * @param server    what the updater needs from the server
+     * @param settings  the {@code updater:} section of config.yml, and where pins are saved
+     * @param lookup    answers "which releases does this repo have": a {@link GitHubClient} on the
+     *                  server, a fake in tests
+     * @param installer downloads, verifies and stages jars
      */
-    public UpdateManager(JavaPlugin core, TaskManager tasks, ServerHooks server, UpdaterConfig config) {
-        this(core, tasks, server, config,
-                new GitHubClient("https://api.github.com", userAgent(core),
-                        core.getDataFolder().toPath().resolve("updater-cache.json"))::releases,
-                new Downloader(Downloader.RELEASE_PREFIX, userAgent(core)));
-    }
-
-    /** Tests pass a fake release lookup and a downloader pointed at a local server. */
-    UpdateManager(JavaPlugin core, TaskManager tasks, ServerHooks server, UpdaterConfig config,
-                  UpdateChecker.ReleaseLookup lookup, Downloader downloader) {
-        this.core = core;
+    public UpdateManager(Logger logger, TaskManager tasks, ServerHooks server, UpdaterSettings settings,
+                         UpdateChecker.ReleaseLookup lookup, Installer installer) {
+        this.logger = logger;
         this.tasks = tasks;
         this.server = server;
-        this.config = config;
+        this.settings = settings;
+        this.config = settings.load();
         this.registry = new BgsPluginRegistry(config.repos());
         this.checker = new UpdateChecker(lookup);
-        this.installer = new Installer(downloader, new StagingArea(core.getDataFolder().toPath()));
-    }
-
-    private static String userAgent(JavaPlugin core) {
-        return "BGSCore-Updater/" + core.getPluginMeta().getVersion();
+        this.installer = installer;
     }
 
     /** Starts the startup check and the periodic re-check, as configured. */
     public void start() {
         if (!config.enabled()) {
-            core.getLogger().info("Updater disabled in config.yml (updater.enabled: false).");
+            logger.info("Updater disabled in config.yml (updater.enabled: false).");
             return;
         }
         List<Staged> staged = installer.area().list();
         if (!staged.isEmpty()) {
-            core.getLogger().info(staged.size() + " update(s) still staged; they apply when the server stops: "
+            logger.info(staged.size() + " update(s) still staged; they apply when the server stops: "
                     + String.join(", ", staged.stream().map(s -> s.plugin() + " " + s.to()).toList()));
         }
         if (config.checkOnStartup()) {
@@ -118,7 +115,7 @@ public final class UpdateManager {
             return;
         }
         if (!server.stopping().getAsBoolean()) {
-            core.getLogger().info("Staged updates are kept; they apply when the server stops (not on reload).");
+            logger.info("Staged updates are kept; they apply when the server stops (not on reload).");
             return;
         }
         applyStaged();
@@ -126,11 +123,9 @@ public final class UpdateManager {
 
     void applyStaged() {
         // The old jars are found in plugins/ by their plugin.yml name (see StagingArea#apply).
-        Path pluginsDir = core.getDataFolder().toPath().toAbsolutePath().getParent();
         // Paper's plugins/update folder: a jar there replaces the same-named jar at the next start.
-        Path updateFolder = server.updateFolder();
-        installer.area().apply(pluginsDir, updateFolder, config.keepBackups())
-                .forEach(core.getLogger()::info);
+        installer.area().apply(server.pluginsFolder(), server.updateFolder(), config.keepBackups())
+                .forEach(logger::info);
     }
 
     /** Runs a check off the main thread; {@code done} is called on the main thread. */
@@ -145,7 +140,7 @@ public final class UpdateManager {
             try {
                 report = checker.check(plugins, cfg);
             } catch (RuntimeException e) {
-                core.getLogger().log(Level.WARNING, "Update check failed", e);
+                logger.log(Level.WARNING, "Update check failed", e);
                 checking.set(false);
                 return;
             }
@@ -173,9 +168,9 @@ public final class UpdateManager {
     private void logSummary(Report report) {
         List<String> lines = UpdateMessages.consoleSummary(report, staged());
         if (lines.isEmpty()) {
-            core.getLogger().info("All " + report.plugins().size() + " BGS plugins are up to date.");
+            logger.info("All " + report.plugins().size() + " BGS plugins are up to date.");
         }
-        lines.forEach(core.getLogger()::info);
+        lines.forEach(logger::info);
     }
 
     /** Called by {@link UpdateListener} when a player joins: tells admins about pending updates. */
@@ -471,16 +466,16 @@ public final class UpdateManager {
                     if (!result.missingDependencies().isEmpty()) {
                         out.add(UpdateMessages.missingDependencies(st.plugin(), result.missingDependencies()));
                     }
-                    core.getLogger().info(by + " staged " + st.plugin() + " " + st.from() + " -> " + st.to()
+                    logger.info(by + " staged " + st.plugin() + " " + st.from() + " -> " + st.to()
                             + " (sha256 " + st.sha256() + ")");
                     ok++;
                 } catch (Installer.NeedsNewerCore e) {
                     out.add(UpdateMessages.needsNewerCore(e.getMessage()));
-                    core.getLogger().warning("Didn't stage " + e.getMessage());
+                    logger.warning("Didn't stage " + e.getMessage());
                 } catch (InstallException e) {
                     out.add(UpdateMessages.error("Didn't stage " + j.plugin().name() + " " + j.release().version()
                             + ": " + e.getMessage()));
-                    core.getLogger().warning("Couldn't stage " + j.plugin().name() + " " + j.release().version()
+                    logger.warning("Couldn't stage " + j.plugin().name() + " " + j.release().version()
                             + ": " + e.getMessage());
                 }
             }
@@ -593,12 +588,7 @@ public final class UpdateManager {
 
     /** Writes a pin to config.yml (null removes it) and reloads the updater settings. */
     private void savePin(BgsPlugin plugin, String version) {
-        String path = "updater.pins." + plugin.repo().toLowerCase(Locale.ROOT);
-        // Drop a pin set by plugin name too, so the two can't disagree.
-        core.getConfig().set("updater.pins." + plugin.name().toLowerCase(Locale.ROOT), null);
-        core.getConfig().set(path, version); // null removes it
-        core.saveConfig();
-        config = UpdaterConfig.from(core.getConfig().getConfigurationSection("updater"));
+        config = settings.savePin(plugin.repo(), plugin.name(), version);
     }
 
     /** Runs slow work (downloads, file copies) off the main thread, one job at a time. */
@@ -613,7 +603,7 @@ public final class UpdateManager {
                 try {
                     out = work.get();
                 } catch (RuntimeException e) {
-                    core.getLogger().log(Level.WARNING, "Update failed", e);
+                    logger.log(Level.WARNING, "Update failed", e);
                     out = List.of(UpdateMessages.error("Update failed: " + e.getMessage()));
                 }
                 List<Component> messages = out;
@@ -626,7 +616,8 @@ public final class UpdateManager {
 
     /** The running BGSCore version, read on the main thread. */
     private Version installedCoreVersion() {
-        return Version.parse(core.getPluginMeta().getVersion()).orElse(null);
+        Plugin bgsCore = server.plugins().getPlugin(CORE_PLUGIN);
+        return bgsCore == null ? null : Version.parse(bgsCore.getPluginMeta().getVersion()).orElse(null);
     }
 
     private java.util.Set<String> installedPluginNames() {
@@ -687,7 +678,7 @@ public final class UpdateManager {
                         out.add(UpdateMessages.missingDependencies(pluginName, result.missingDependencies()));
                     }
                     out.add(UpdateMessages.restartHint(repo));
-                    core.getLogger().info(by + " staged a new install of " + pluginName + " " + release.version());
+                    logger.info(by + " staged a new install of " + pluginName + " " + release.version());
                     return out;
                 } catch (Installer.NeedsNewerCore e) {
                     return List.of(UpdateMessages.needsNewerCore(e.getMessage()));
