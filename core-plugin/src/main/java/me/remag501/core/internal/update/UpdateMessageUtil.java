@@ -96,6 +96,19 @@ public final class UpdateMessageUtil {
         for (PluginStatus s : report.plugins()) {
             out.add(statusLine(s, staged.get(s.plugin().name().toLowerCase(Locale.ROOT))));
         }
+        // New installs aren't on the server yet, so they have no status line of their own.
+        java.util.Set<String> listed = new java.util.HashSet<>();
+        report.plugins().forEach(s -> listed.add(s.plugin().name().toLowerCase(Locale.ROOT)));
+        for (Staged st : staged.values()) {
+            if (!listed.contains(st.plugin().toLowerCase(Locale.ROOT))) {
+                out.add(Component.text(" " + st.plugin() + " ", NamedTextColor.WHITE)
+                        .append(Component.text("not installed", NamedTextColor.GRAY))
+                        .append(Component.text(" ⏳ " + st.to() + " staged (" + st.kind() + ", restart to apply)",
+                                NamedTextColor.GOLD))
+                        .append(Component.text(" "))
+                        .append(button("[Cancel]", "/bgs update cancel " + st.repo(), "Un-stage this install")));
+            }
+        }
         if (!notStaged(report.actionable(), staged).isEmpty()) {
             out.add(button(" [Update all]", "/bgs update all", "Download and stage every update; applies on restart"));
         }
@@ -193,6 +206,34 @@ public final class UpdateMessageUtil {
         String verb = s.kind().equals("install") ? "Install of " : "";
         return PREFIX.append(Component.text("✔ " + verb + s.plugin() + " " + s.to() + " staged", NamedTextColor.GREEN))
                 .append(Component.text(" (sha256 verified)", NamedTextColor.GRAY));
+    }
+
+    /** A release that needs a newer BGSCore, with a button to stage BGSCore first. */
+    public static Component needsNewerCore(String message) {
+        return PREFIX.append(Component.text("✖ " + message + ". ", NamedTextColor.RED))
+                .append(button("[Update BGSCore]", "/bgs update core",
+                        "Stage the newest BGSCore, then run this again (or use /bgs update all)"));
+    }
+
+    public static Component missingDependencies(String plugin, List<String> missing) {
+        return warn(plugin + " also needs " + String.join(", ", missing)
+                + " to start; install " + (missing.size() == 1 ? "it" : "them") + " before restarting.");
+    }
+
+    /** {@code /bgs install} with no plugin: what can be installed. */
+    public static Component installable(List<String> repos) {
+        if (repos.isEmpty()) {
+            return info("Every BGS plugin is already installed.");
+        }
+        Component msg = PREFIX.append(Component.text("Not installed: ", NamedTextColor.YELLOW));
+        for (int i = 0; i < repos.size(); i++) {
+            if (i > 0) {
+                msg = msg.append(Component.text(" "));
+            }
+            msg = msg.append(button("[" + repos.get(i) + "]", "/bgs install " + repos.get(i),
+                    "Download and stage the newest release; applies on restart"));
+        }
+        return msg;
     }
 
     public static Component restartHint(String which) {

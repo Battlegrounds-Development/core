@@ -41,6 +41,7 @@ public final class UpdateManager {
     public static final String INSTALL_PERMISSION = "bgs.update.install";
 
     private static final String PERIODIC_CHECK = "updater-periodic-check";
+    private static final String CORE_PLUGIN = "BGSCore";
 
     private final Logger logger;
     private final UpdaterSettings settings;
@@ -267,17 +268,26 @@ public final class UpdateManager {
                 ? jobs.get(0).plugin().name() + " " + jobs.get(0).release().version()
                 : jobs.size() + " updates") + "…"));
         String by = sender.getName();
+        Version coreVersion = installedCoreVersion();
+        java.util.Set<String> pluginNames = installedPluginNames();
         runExclusive(sender, () -> {
             List<Component> out = new ArrayList<>();
             int ok = 0;
             for (Job j : jobs) {
                 try {
-                    Staged st = installer.stage(j.plugin().name(), j.plugin().repo(), j.plugin().installedText(),
-                            j.release(), by);
+                    Installer.Result result = installer.stage(j.plugin().name(), j.plugin().repo(),
+                            j.plugin().installedText(), j.release(), by, coreVersion, pluginNames);
+                    Staged st = result.staged();
                     out.add(UpdateMessageUtil.staged(st));
+                    if (!result.missingDependencies().isEmpty()) {
+                        out.add(UpdateMessageUtil.missingDependencies(st.plugin(), result.missingDependencies()));
+                    }
                     logger.info(by + " staged " + st.plugin() + " " + st.from() + " -> " + st.to()
                             + " (sha256 " + st.sha256() + ")");
                     ok++;
+                } catch (Installer.NeedsNewerCore e) {
+                    out.add(UpdateMessageUtil.needsNewerCore(e.getMessage()));
+                    logger.warning("Didn't stage " + e.getMessage());
                 } catch (InstallException e) {
                     out.add(UpdateMessageUtil.error("Didn't stage " + j.plugin().name() + " " + j.release().version()
                             + ": " + e.getMessage()));
@@ -418,6 +428,98 @@ public final class UpdateManager {
                 installing.set(false); // after the reply is queued
             }
         });
+    }
+
+    /** The running BGSCore version, read on the main thread. */
+    private Version installedCoreVersion() {
+        Plugin bgsCore = server.plugins().getPlugin(CORE_PLUGIN);
+        return bgsCore == null ? null : Version.parse(bgsCore.getPluginMeta().getVersion()).orElse(null);
+    }
+
+    private java.util.Set<String> installedPluginNames() {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        for (Plugin p : server.plugins().getPlugins()) {
+            out.add(p.getName());
+        }
+        return out;
+    }
+
+    /** BGS plugins (built-in map and {@code updater.repos}) that aren't on this server, by repo name. */
+    public List<String> installable() {
+        java.util.Set<String> installed = new java.util.HashSet<>();
+        installedPlugins().forEach(p -> installed.add(p.repo().toLowerCase(Locale.ROOT)));
+        java.util.TreeMap<String, String> out = new java.util.TreeMap<>();
+        BgsPluginRegistry.DEFAULT_REPOS.forEach((name, repo) -> {
+            if (!installed.contains(repo.toLowerCase(Locale.ROOT))) {
+                out.put(repo, name);
+            }
+        });
+        return new ArrayList<>(out.keySet());
+    }
+
+    /** {@code /bgs install <plugin> [version|latest]}: stages a BGS plugin that isn't installed yet. */
+    public void installNew(CommandSender sender, String query, String version) {
+        List<String> available = installable();
+        String repo = available.stream().filter(r -> r.equalsIgnoreCase(query) || registry.nameOf(r)
+                .map(n -> n.equalsIgnoreCase(query)).orElse(false)).findFirst().orElse(null);
+        if (repo == null) {
+            boolean installed = BgsPluginRegistry.find(installedPlugins(), query).isPresent();
+            sender.sendMessage(installed
+                    ? UpdateMessageUtil.info(query + " is already installed; use /bgs update " + query + ".")
+                    : UpdateMessageUtil.error("Unknown BGS plugin '" + query + "'. Installable: "
+                            + String.join(", ", available)));
+            return;
+        }
+        String pluginName = registry.nameOf(repo).orElseThrow();
+        UpdaterConfig cfg = config;
+        Version coreVersion = installedCoreVersion();
+        java.util.Set<String> pluginNames = installedPluginNames();
+        String by = sender.getName();
+        sender.sendMessage(UpdateMessageUtil.info("Looking up " + pluginName + " on GitHub…"));
+        runExclusive(sender, () -> {
+            try {
+                ReleaseInfo release = pickRelease(repo, pluginName, version, cfg, coreVersion);
+                Installer.Result result = installer.stage(pluginName, repo, null, release, by, coreVersion,
+                        pluginNames);
+                List<Component> out = new ArrayList<>(List.of(UpdateMessageUtil.staged(result.staged())));
+                if (!result.missingDependencies().isEmpty()) {
+                    out.add(UpdateMessageUtil.missingDependencies(pluginName, result.missingDependencies()));
+                }
+                out.add(UpdateMessageUtil.restartHint(repo));
+                logger.info(by + " staged a new install of " + pluginName + " " + release.version());
+                return out;
+            } catch (Installer.NeedsNewerCore e) {
+                return List.of(UpdateMessageUtil.needsNewerCore(e.getMessage()));
+            } catch (InstallException e) {
+                return List.of(UpdateMessageUtil.error("Can't install " + pluginName + ": " + e.getMessage()));
+            }
+        });
+    }
+
+    /** Off the main thread: the release {@code /bgs install} means, on BGSCore's major. */
+    private ReleaseInfo pickRelease(String repo, String pluginName, String version, UpdaterConfig cfg,
+                                    Version coreVersion) throws InstallException {
+        List<ReleaseInfo> releases;
+        try {
+            releases = checker.releases(repo);
+        } catch (GitHubClient.LookupException e) {
+            throw new InstallException(e.getMessage());
+        }
+        int major = coreVersion == null ? 1 : coreVersion.major();
+        List<ReleaseInfo> usable = releases.stream()
+                .filter(r -> r.version().major() == major && r.jar().isPresent()).toList();
+        BgsPlugin probe = new BgsPlugin(pluginName, repo, "", Optional.empty());
+        Optional<ReleaseInfo> pick;
+        if (version == null || version.equalsIgnoreCase("latest")) {
+            boolean rc = cfg.channelFor(probe) == UpdaterConfig.Channel.RC;
+            pick = usable.stream().filter(r -> rc || r.version().isFinalRelease()).findFirst();
+        } else {
+            Optional<Version> wanted = Version.parse(version);
+            pick = usable.stream().filter(r -> wanted.map(r.version()::equals).orElse(false)).findFirst();
+        }
+        return pick.orElseThrow(() -> new InstallException(version == null
+                ? "it has no release for BGSCore " + major + ".x yet"
+                : "there's no release " + version + " (see its Releases page on GitHub)"));
     }
 
     private static String key(PluginStatus s) {

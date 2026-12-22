@@ -49,6 +49,14 @@ public final class BgsPluginRegistry {
         DEFAULT_REPOS.forEach((k, v) -> repos.put(k.toLowerCase(Locale.ROOT), v));
     }
 
+    /** The plugin name released from {@code repo}, e.g. {@code adventure -> BGSAdventure}. */
+    public Optional<String> nameOf(String repo) {
+        return DEFAULT_REPOS.entrySet().stream()
+                .filter(e -> e.getValue().equalsIgnoreCase(repo))
+                .map(Map.Entry::getKey)
+                .findFirst();
+    }
+
     /** The BGS plugins among {@code installed}, sorted with BGSCore first. */
     public List<BgsPlugin> resolve(List<Installed> installed) {
         List<BgsPlugin> out = new ArrayList<>();

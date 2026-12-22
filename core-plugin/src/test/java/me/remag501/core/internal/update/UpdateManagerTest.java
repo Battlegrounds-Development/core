@@ -4,6 +4,7 @@ import me.remag501.core.internal.ability.AbilityManager;
 import me.remag501.core.internal.task.HeartbeatService;
 import me.remag501.core.internal.task.TaskManager;
 import me.remag501.core.internal.task.TaskRegistry;
+import me.remag501.core.internal.update.command.InstallCommand;
 import me.remag501.core.internal.update.command.PinCommand;
 import me.remag501.core.internal.update.command.UnpinCommand;
 import me.remag501.core.internal.update.command.UpdateCommand;
@@ -66,6 +67,10 @@ class UpdateManagerTest {
                 github.release("armor", "1.2.0", "BGSArmor-1.2.0.jar", TestJars.pluginJar("BGSArmor", "1.2.0")));
         List<ReleaseInfo> coreReleases = List.of(
                 github.release("core", "1.0.0", "BGSCore-1.0.0.jar", TestJars.pluginJar("BGSCore", "1.0.0")));
+        List<ReleaseInfo> perks = List.of(
+                github.release("perks", "1.4.0-rc.1", "BGSPerks-1.4.0-rc.1.jar",
+                        TestJars.pluginJar("BGSPerks", "1.4.0-rc.1", "bgs-core-version: '1.2.0'\n")),
+                github.release("perks", "1.3.0", "BGSPerks-1.3.0.jar", TestJars.pluginJar("BGSPerks", "1.3.0")));
         // Bukkit gives a plugin's config the jar's config.yml as defaults; the mock plugin needs it done here.
         try (Reader defaults = new InputStreamReader(
                 UpdateManagerTest.class.getResourceAsStream("/config.yml"), StandardCharsets.UTF_8)) {
@@ -83,6 +88,7 @@ class UpdateManagerTest {
                 new UpdaterSettings(core::getConfig, core::saveConfig), repo -> switch (repo) {
             case "armor" -> armor;
             case "core" -> coreReleases;
+            case "perks" -> perks;
             default -> List.of();
         }, new Installer(new Downloader(github.orgPrefix(), "test"), new StagingArea(core.getDataFolder().toPath())));
         // No start(): each test runs its own check.
@@ -265,5 +271,36 @@ class UpdateManagerTest {
         List<String> lines = UpdateMessageUtil.consoleSummary(manager.lastReport().orElseThrow(), Map.of());
         assertTrue(lines.get(0).startsWith("Updates available (1 of 2 plugins)"), lines.toString());
         assertTrue(lines.get(1).contains("BGSArmor") && lines.get(1).contains("1.3.0 -> 1.3.1"));
+    }
+
+    @Test
+    void installAddsAMissingBgsPlugin() {
+        runCheck();
+        PlayerMock admin = op();
+        var install = new InstallCommand(manager);
+
+        List<String> list = run(admin, install);
+        assertTrue(has(list, "Not installed:", "[perks]", "[bunker]"), list.toString());
+        assertTrue(list.stream().noneMatch(m -> m.contains("[armor]")), "armor is installed");
+
+        List<String> staged = run(admin, install, "perks");
+        assertTrue(has(staged, "Install of BGSPerks 1.3.0 staged"), staged.toString());
+        assertEquals("install", manager.area().get("BGSPerks").orElseThrow().kind());
+        List<String> status = run(admin, new UpdateCommand(manager));
+        assertTrue(has(status, "BGSPerks not installed", "1.3.0 staged (install"), status.toString());
+
+        assertTrue(has(run(admin, install, "armor"), "already installed"));
+        assertTrue(has(run(admin, install, "bunker"), "no release"));
+        assertTrue(has(run(admin, install, "nope"), "Unknown BGS plugin"));
+    }
+
+    @Test
+    void explainsWhenANewerCoreIsNeeded() {
+        runCheck();
+        PlayerMock admin = op();
+        List<String> out = run(admin, new InstallCommand(manager), "perks", "1.4.0-rc.1");
+        assertTrue(has(out, "BGSPerks 1.4.0-rc.1 needs BGSCore 1.2.0 or newer; this server has 1.0.0", "[Update BGSCore]"),
+                out.toString());
+        assertTrue(manager.area().list().isEmpty());
     }
 }

@@ -72,6 +72,11 @@ public final class UpdateChecker {
         this.lookup = lookup;
     }
 
+    /** The releases of one repo, as the checker sees them (used by {@code /bgs install}). */
+    public List<ReleaseInfo> releases(String repo) throws GitHubClient.LookupException {
+        return lookup.releases(repo);
+    }
+
     public Report check(List<BgsPlugin> plugins, UpdaterConfig config) {
         int major = plugins.stream()
                 .filter(p -> p.repo().equals("core"))

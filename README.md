@@ -40,6 +40,7 @@ Shared services (events, tasks, commands, abilities, combat stats, namespaces, O
 | `/bgs update <plugin\|all> [version\|latest]` | Download, verify and stage an update; it is applied when the server stops |
 | `/bgs update cancel <plugin\|all>` | Un-stage before the restart |
 | `/bgs pin <plugin> [version]` / `/bgs unpin <plugin>` | Hold a plugin on a version (default: the installed one) |
+| `/bgs install [plugin] [version\|latest]` | Add a BGS plugin that isn't on the server yet (no plugin: list what can be installed) |
 
 Viewing needs `bgs.update`; installing, cancelling and pinning need `bgs.update.install`. Both default to op. Admins with `bgs.update` are told about updates when they join.
 
@@ -53,6 +54,11 @@ BGSCore checks GitHub for newer releases of the installed BGS plugins at startup
 
 To go back after an update, the old jar is kept in `plugins/BGSCore/backups/<plugin>/`: stop the server, move the new jar out of `plugins/`, put the old one back, and start the server.
 
+**Compatibility checks before anything is staged:**
+- Only releases on BGSCore's major version are offered.
+- A plugin built against a newer core-api than the BGSCore installed is refused, with a button to update BGSCore first. `/bgs update all` stages BGSCore first, so it handles this in one go. Plugins record this as `bgs-core-version` in `plugin.yml`, written by build-logic.
+- Missing hard dependencies (`depend:`, e.g. PlaceholderAPI) are named after staging, so you can add them before restarting.
+
 Testing a release candidate: `/bgs update adventure 1.4.0-rc.1`, then `/bgs pin adventure 1.4.0-rc.1` so you aren't told to move to the stable release, and restart. `/bgs unpin adventure` when done.
 
 Settings are under `updater:` in `plugins/BGSCore/config.yml`:
@@ -62,7 +68,7 @@ Settings are under `updater:` in `plugins/BGSCore/config.yml`:
 - **`keep-backups`**: how many replaced jars to keep per plugin (default 3).
 - **`enabled` and `check-interval-hours`**: turn the updater off, or change how often it re-checks (0 = startup only).
 
-Only releases on BGSCore's major version are offered (see [versioning](https://github.com/Battlegrounds-Development/build-logic/blob/main/docs/versioning.md)). GitHub is asked once per plugin per check; answers that haven't changed since the last check don't count against GitHub's 60-requests-per-hour limit for anonymous clients.
+See [versioning](https://github.com/Battlegrounds-Development/build-logic/blob/main/docs/versioning.md) for what major versions mean. GitHub is asked once per plugin per check; answers that haven't changed since the last check don't count against GitHub's 60-requests-per-hour limit for anonymous clients.
 
 ## For plugin developers
 
