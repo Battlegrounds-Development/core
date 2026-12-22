@@ -54,8 +54,7 @@ class UpdateManagerTest {
         // A plugin named like a BGS plugin, so the registry finds it.
         MockBukkit.createMockPlugin("BGSArmor", "1.3.0");
         PluginMock core = MockBukkit.createMockPlugin("BGSCore", "1.0.0");
-        UpdaterConfig cfg = new UpdaterConfig(true, false, 0, true, UpdaterConfig.Channel.RELEASE,
-                Map.of(), Map.of(), Map.of());
+        UpdaterConfig cfg = new UpdaterConfig(true, 0, UpdaterConfig.Channel.RELEASE, Map.of(), Map.of());
         // Core's task system, as CorePlugin wires it: the heartbeat runs every tick.
         TaskRegistry registry = new TaskRegistry();
         HeartbeatService heartbeat = new HeartbeatService(new AbilityManager(), registry);

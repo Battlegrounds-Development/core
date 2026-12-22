@@ -54,7 +54,7 @@ public final class UpdateManager {
         this.tasks = tasks;
         this.plugins = plugins;
         this.config = config;
-        this.registry = new BgsPluginRegistry(config.repos());
+        this.registry = new BgsPluginRegistry();
         this.checker = new UpdateChecker(lookup);
     }
 
@@ -64,10 +64,8 @@ public final class UpdateManager {
             logger.info("Updater disabled in config.yml (updater.enabled: false).");
             return;
         }
-        if (config.checkOnStartup()) {
-            // One tick later, so every plugin has finished enabling and reports its real version.
-            tasks.delay(1, () -> checkNow(this::logSummary));
-        }
+        // One tick later, so every plugin has finished enabling and reports its real version.
+        tasks.delay(1, () -> checkNow(this::logSummary));
         if (config.checkIntervalHours() > 0) {
             int ticks = (int) Math.min(Integer.MAX_VALUE, config.checkIntervalHours() * 60L * 60L * 20L);
             tasks.subscribe(TaskManager.CORE_OWNER, PERIODIC_CHECK, ticks, ticks, elapsed -> {
@@ -129,7 +127,7 @@ public final class UpdateManager {
     /** Called by {@link UpdateListener} when a player joins: tells admins about pending updates. */
     public void notifyOnJoin(Player player) {
         Report report = lastReport.get();
-        if (!config.enabled() || !config.notifyAdminsOnJoin() || report == null || report.actionable().isEmpty()
+        if (!config.enabled() || report == null || report.actionable().isEmpty()
                 || !player.hasPermission(PERMISSION)) {
             return;
         }

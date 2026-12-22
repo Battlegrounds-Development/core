@@ -49,7 +49,7 @@ Settings are under `updater:` in `plugins/BGSCore/config.yml`:
 
 - **`channels`**: set a plugin to `rc` to also be offered release candidates (`vX.Y.Z-rc.N`).
 - **`pins`**: hold a plugin on an exact version, e.g. `bunker: 1.2.0`. A pinned plugin is never reported as outdated. This is the way to test an RC: install it, then pin it.
-- **`enabled`, `check-interval-hours` and `notify-admins-on-join`**: turn the checks and notices on or off.
+- **`enabled` and `check-interval-hours`**: turn the updater off, or change how often it re-checks (0 = startup only).
 
 Only releases on BGSCore's major version are offered (see [versioning](https://github.com/Battlegrounds-Development/build-logic/blob/main/docs/versioning.md)).
 
