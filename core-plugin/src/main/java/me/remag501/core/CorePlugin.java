@@ -26,7 +26,6 @@ import me.remag501.core.internal.task.TaskRegistry;
 import me.remag501.core.internal.update.GitHubClient;
 import me.remag501.core.internal.update.UpdateListener;
 import me.remag501.core.internal.update.UpdateManager;
-import me.remag501.core.internal.update.command.StatusCommand;
 import me.remag501.core.internal.update.command.UpdateCommand;
 import me.remag501.core.internal.update.command.VersionsCommand;
 import me.remag501.core.internal.update.UpdaterConfig;
@@ -109,7 +108,6 @@ public class CorePlugin extends JavaPlugin {
         updateManager = new UpdateManager(getLogger(), taskManager, getServer().getPluginManager(),
                 UpdaterConfig.from(getConfig().getConfigurationSection("updater")), github::releases);
         commandManager.registerSubcommand("update", new UpdateCommand(updateManager), UpdateManager.PERMISSION);
-        commandManager.registerSubcommand("status", new StatusCommand(updateManager), UpdateManager.PERMISSION);
         commandManager.registerSubcommand("versions", new VersionsCommand(updateManager), UpdateManager.PERMISSION);
         updateManager.start();
 

@@ -4,7 +4,6 @@ import me.remag501.core.internal.ability.AbilityManager;
 import me.remag501.core.internal.task.HeartbeatService;
 import me.remag501.core.internal.task.TaskManager;
 import me.remag501.core.internal.task.TaskRegistry;
-import me.remag501.core.internal.update.command.StatusCommand;
 import me.remag501.core.internal.update.command.UpdateCommand;
 import me.remag501.core.internal.update.command.VersionsCommand;
 import net.kyori.adventure.text.Component;
@@ -125,7 +124,7 @@ class UpdateManagerTest {
         PlayerMock admin = server.addPlayer();
         admin.setOp(true);
 
-        new StatusCommand(manager).onCommand(admin, BGS, "status", new String[0]);
+        new UpdateCommand(manager).onCommand(admin, BGS, "update", new String[0]);
         List<String> status = drain(admin);
         assertTrue(status.stream().anyMatch(m -> m.contains("BGSArmor 1.3.0") && m.contains("1.3.1 available")),
                 status.toString());
