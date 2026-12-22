@@ -23,6 +23,11 @@ Packages: API in `me.remag501.core.api.*`, implementation in `me.remag501.core.i
 
 **Listeners inside Core:** every Bukkit listener is its own class (`*Listener`, implementing `Listener`) that only forwards events to a manager. `CorePlugin.onEnable` registers them all with `getServer().getPluginManager().registerEvents(...)`. Managers never implement `Listener` or register themselves. `EventService` (`BGSApi.events()`) is for plugins outside Core, not for Core's own code.
 
+**Scheduling and server access inside Core:**
+- `TaskManager` (the heartbeat) is Core's only scheduler. Nothing except `CorePlugin` starting the heartbeat (`heartbeat.runTaskTimer(this, 0, 1)`) touches the Bukkit scheduler.
+- Managers get `TaskManager` passed into their constructor, as `WeaponManager` and `UpdateManager` do. Use `delay(ticks, …)` for one-off delays, `subscribe(owner, category, delay, interval, …)` with `stopTask(owner, category)` for repeats (`TaskManager.CORE_OWNER` for Core's own tasks), and `async(…)` with `runOnMain(…)` for slow I/O such as HTTP or file downloads (core#12). `async` runs on two `BGSCore-async` daemon threads; `runOnMain` is drained by a heartbeat task each tick; `CorePlugin.onDisable` calls `taskManager.shutdown()`.
+- No static `Bukkit.*` calls in managers. Pass in what they need, built in `CorePlugin` from `getServer()`: a `PluginManager`, or a small record such as the updater's `ServerHooks` (plugin manager, `isStopping`, update folder). This keeps managers testable with MockBukkit.
+
 `onDisable` only clears the task registry; Bukkit unregisters services, listeners and the heartbeat.
 
 ## Services
