@@ -6,16 +6,16 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 
-/** The {@code updater:} section of {@code plugins/BGSCore/config.yml}. */
+/**
+ * The {@code updater:} section of {@code plugins/BGSCore/config.yml}. Keys missing from the server's
+ * file fall back to the defaults in the jar's config.yml, which Bukkit loads for us.
+ */
 public record UpdaterConfig(
         boolean enabled,
-        boolean checkOnStartup,
         int checkIntervalHours,
-        boolean notifyAdminsOnJoin,
         Channel defaultChannel,
         Map<String, Channel> channels,
-        Map<String, String> pins,
-        Map<String, String> repos) {
+        Map<String, String> pins) {
 
     /** Which releases a plugin follows. */
     public enum Channel {
@@ -24,42 +24,28 @@ public record UpdaterConfig(
         /** Final releases and release candidates, whichever is newer. */
         RC;
 
+        /** {@code rc} or {@code release}; anything else means {@code fallback}. */
         static Channel parse(String s, Channel fallback) {
-            if (s == null) {
-                return fallback;
+            if ("rc".equalsIgnoreCase(s)) {
+                return RC;
             }
-            return switch (s.trim().toLowerCase(Locale.ROOT)) {
-                case "rc", "candidate", "prerelease" -> RC;
-                case "release", "stable" -> RELEASE;
-                default -> fallback;
-            };
+            return "release".equalsIgnoreCase(s) ? RELEASE : fallback;
         }
-    }
-
-    public static UpdaterConfig defaults() {
-        return new UpdaterConfig(true, true, 6, true, Channel.RELEASE, Map.of(), Map.of(), Map.of());
     }
 
     public static UpdaterConfig from(ConfigurationSection s) {
-        if (s == null) {
-            return defaults();
-        }
         Channel def = Channel.parse(s.getString("default-channel"), Channel.RELEASE);
         Map<String, Channel> channels = new LinkedHashMap<>();
-        section(s, "channels").forEach((k, v) -> channels.put(k.toLowerCase(Locale.ROOT), Channel.parse(v, def)));
-        Map<String, String> pins = new LinkedHashMap<>();
-        section(s, "pins").forEach((k, v) -> pins.put(k.toLowerCase(Locale.ROOT), v));
+        section(s, "channels").forEach((k, v) -> channels.put(k, Channel.parse(v, def)));
         return new UpdaterConfig(
-                s.getBoolean("enabled", true),
-                s.getBoolean("check-on-startup", true),
-                Math.max(0, s.getInt("check-interval-hours", 6)),
-                s.getBoolean("notify-admins-on-join", true),
+                s.getBoolean("enabled"),
+                Math.max(0, s.getInt("check-interval-hours")),
                 def,
                 channels,
-                pins,
-                section(s, "repos"));
+                section(s, "pins"));
     }
 
+    /** A map section, keys lower-cased, blank values left out. */
     private static Map<String, String> section(ConfigurationSection parent, String key) {
         Map<String, String> out = new LinkedHashMap<>();
         ConfigurationSection s = parent.getConfigurationSection(key);
@@ -67,25 +53,20 @@ public record UpdaterConfig(
             for (String k : s.getKeys(false)) {
                 String v = s.getString(k);
                 if (v != null && !v.isBlank()) {
-                    out.put(k, v.trim());
+                    out.put(k.toLowerCase(Locale.ROOT), v.trim());
                 }
             }
         }
         return out;
     }
 
-    /** The channel for a plugin, looked up by repo name or plugin name. */
+    /** The channel for a plugin, by repo name (e.g. {@code adventure}). */
     public Channel channelFor(BgsPluginRegistry.BgsPlugin p) {
-        Channel c = channels.get(p.repo().toLowerCase(Locale.ROOT));
-        if (c == null) {
-            c = channels.get(p.name().toLowerCase(Locale.ROOT));
-        }
-        return c == null ? defaultChannel : c;
+        return channels.getOrDefault(p.repo().toLowerCase(Locale.ROOT), defaultChannel);
     }
 
-    /** The pinned version for a plugin, if any. */
+    /** The pinned version for a plugin, by repo name, or null. */
     public String pinFor(BgsPluginRegistry.BgsPlugin p) {
-        String v = pins.get(p.repo().toLowerCase(Locale.ROOT));
-        return v != null ? v : pins.get(p.name().toLowerCase(Locale.ROOT));
+        return pins.get(p.repo().toLowerCase(Locale.ROOT));
     }
 }

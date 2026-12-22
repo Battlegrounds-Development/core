@@ -14,8 +14,8 @@ import java.util.regex.Pattern;
  * Finds the installed BGS plugins and the GitHub repo each one is released from.
  *
  * <p>A plugin is a BGS plugin when its {@code plugin.yml} {@code website} points at a repo in the
- * Battlegrounds-Development org, or when its name is in the fallback map (for jars built before
- * the {@code website} field existed, or configured under {@code updater.repos}).
+ * Battlegrounds-Development org, or when its name is in {@link #DEFAULT_REPOS} (jars built before
+ * the {@code website} field existed).
  */
 public final class BgsPluginRegistry {
 
@@ -23,9 +23,8 @@ public final class BgsPluginRegistry {
 
     private static final Pattern WEBSITE = Pattern.compile(
             "^https?://github\\.com/" + ORG + "/([A-Za-z0-9_.-]+?)(?:\\.git)?/?$", Pattern.CASE_INSENSITIVE);
-    private static final Pattern REPO_NAME = Pattern.compile("^[A-Za-z0-9_.-]{1,100}$");
 
-    /** Built-in plugin name to repo map. */
+    /** Plugin name to repo, for jars without a {@code website}. */
     public static final Map<String, String> DEFAULT_REPOS = Map.of(
             "BGSCore", "core",
             "BGSPerks", "perks",
@@ -49,18 +48,10 @@ public final class BgsPluginRegistry {
         }
     }
 
-    private final Map<String, String> repos;
+    private final Map<String, String> repos = new LinkedHashMap<>();
 
-    /** {@code extraRepos} (from config) adds to or overrides the built-in map. */
-    public BgsPluginRegistry(Map<String, String> extraRepos) {
-        Map<String, String> merged = new LinkedHashMap<>();
-        DEFAULT_REPOS.forEach((k, v) -> merged.put(k.toLowerCase(Locale.ROOT), v));
-        extraRepos.forEach((k, v) -> {
-            if (REPO_NAME.matcher(v).matches()) {
-                merged.put(k.toLowerCase(Locale.ROOT), v);
-            }
-        });
-        this.repos = merged;
+    public BgsPluginRegistry() {
+        DEFAULT_REPOS.forEach((k, v) -> repos.put(k.toLowerCase(Locale.ROOT), v));
     }
 
     /** The BGS plugins among {@code installed}, sorted with BGSCore first. */

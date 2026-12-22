@@ -31,7 +31,7 @@ class UpdateCheckerTest {
     }
 
     private static UpdaterConfig config(Map<String, Channel> channels, Map<String, String> pins) {
-        return new UpdaterConfig(true, true, 6, true, Channel.RELEASE, channels, pins, Map.of());
+        return new UpdaterConfig(true, 6, Channel.RELEASE, channels, pins);
     }
 
     private final UpdateChecker checker = new UpdateChecker(repo -> {
