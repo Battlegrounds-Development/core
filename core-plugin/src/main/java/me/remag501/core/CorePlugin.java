@@ -32,7 +32,6 @@ import me.remag501.core.internal.update.UpdateListener;
 import me.remag501.core.internal.update.UpdateManager;
 import me.remag501.core.internal.update.command.InstallCommand;
 import me.remag501.core.internal.update.command.PinCommand;
-import me.remag501.core.internal.update.command.RollbackCommand;
 import me.remag501.core.internal.update.command.UnpinCommand;
 import me.remag501.core.internal.update.command.UpdateCommand;
 import me.remag501.core.internal.update.command.VersionsCommand;
@@ -128,7 +127,6 @@ public class CorePlugin extends JavaPlugin {
         commandManager.registerSubcommand("versions", new VersionsCommand(updateManager), UpdateManager.PERMISSION);
         commandManager.registerSubcommand("pin", new PinCommand(updateManager), UpdateManager.INSTALL_PERMISSION);
         commandManager.registerSubcommand("unpin", new UnpinCommand(updateManager), UpdateManager.INSTALL_PERMISSION);
-        commandManager.registerSubcommand("rollback", new RollbackCommand(updateManager), UpdateManager.INSTALL_PERMISSION);
         commandManager.registerSubcommand("install", new InstallCommand(updateManager), UpdateManager.INSTALL_PERMISSION);
         updateManager.start();
 

@@ -6,7 +6,6 @@ import me.remag501.core.internal.task.TaskManager;
 import me.remag501.core.internal.task.TaskRegistry;
 import me.remag501.core.internal.update.command.InstallCommand;
 import me.remag501.core.internal.update.command.PinCommand;
-import me.remag501.core.internal.update.command.RollbackCommand;
 import me.remag501.core.internal.update.command.UnpinCommand;
 import me.remag501.core.internal.update.command.UpdateCommand;
 import me.remag501.core.internal.update.command.VersionsCommand;
@@ -229,7 +228,6 @@ class UpdateManagerTest {
         assertTrue(has(run(admin, update, "armor", "1.3.0"), "already installed"));
         assertTrue(has(run(admin, update, "core"), "already up to date"));
         assertTrue(has(run(admin, update, "nope"), "Unknown BGS plugin"));
-        assertTrue(has(run(admin, new RollbackCommand(manager), "armor"), "no backups"));
     }
 
     @Test

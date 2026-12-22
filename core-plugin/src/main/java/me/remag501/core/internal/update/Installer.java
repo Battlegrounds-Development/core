@@ -5,12 +5,11 @@ import me.remag501.core.internal.update.StagingArea.Staged;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
-/** Downloads, verifies and stages releases, and stages rollbacks from backups. No Bukkit threads here. */
+/** Downloads, verifies and stages releases. No Bukkit threads here. */
 public final class Installer {
 
     /** A reason an install was refused, worded for the admin. */
@@ -109,41 +108,6 @@ public final class Installer {
         installedPlugins.forEach(p -> have.add(p.toLowerCase(java.util.Locale.ROOT)));
         area.list().forEach(s -> have.add(s.plugin().toLowerCase(java.util.Locale.ROOT)));
         return info.depend().stream().filter(d -> !have.contains(d.toLowerCase(java.util.Locale.ROOT))).toList();
-    }
-
-    /** Stages the newest backup whose version differs from {@code installed}. */
-    Staged stageRollback(String pluginName, String repo, String installed, String by) throws InstallException {
-        List<Path> backups = area.backups(pluginName);
-        Optional<Version> current = Version.parse(installed);
-        for (Path backup : backups) {
-            JarInfo info;
-            try {
-                info = JarInfo.read(backup);
-            } catch (IOException e) {
-                continue;
-            }
-            boolean same = info.version().equals(installed)
-                    || current.isPresent() && Version.parse(info.version()).map(current.get()::equals).orElse(false);
-            if (same || !info.name().equalsIgnoreCase(pluginName)) {
-                continue;
-            }
-            Path tmp = null;
-            try {
-                tmp = area.newTempFile();
-                Files.copy(backup, tmp, StandardCopyOption.REPLACE_EXISTING);
-                Staged note = new Staged(pluginName, repo, installed, info.version(),
-                        StagingArea.originalName(backup), "", "rollback", by, Instant.now().toString());
-                area.stage(note, tmp);
-                return note;
-            } catch (IOException e) {
-                throw new InstallException(e.getMessage());
-            } finally {
-                deleteQuietly(tmp);
-            }
-        }
-        throw new InstallException(backups.isEmpty()
-                ? "there are no backups of " + pluginName + " yet (one is kept each time an update is applied)"
-                : "every backup of " + pluginName + " is the version already installed");
     }
 
     private static JarInfo checkJar(Path jar, String pluginName, Version expected) throws IOException {

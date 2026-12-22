@@ -120,25 +120,6 @@ class InstallerTest {
     }
 
     @Test
-    void rollbackStagesThePreviousJarFromBackups() throws Exception {
-        Path old = TestJars.write(plugins, "BGSArmor-1.3.0.jar", TestJars.pluginJar("BGSArmor", "1.3.0"));
-        InstallException none = assertThrows(InstallException.class,
-                () -> installer.stageRollback("BGSArmor", "armor", "1.3.0", "a"));
-        assertTrue(none.getMessage().contains("no backups"));
-
-        stage("BGSArmor", "armor", "1.3.0",
-                github.release("armor", "1.3.1", "BGSArmor-1.3.1.jar", TestJars.pluginJar("BGSArmor", "1.3.1")), "a");
-        area().apply(plugins, null, 3);
-
-        Staged back = installer.stageRollback("BGSArmor", "armor", "1.3.1", "a");
-        assertEquals("rollback", back.kind());
-        assertEquals("1.3.0", back.to());
-        area().apply(plugins, null, 3);
-        assertEquals(List.of("BGSArmor-1.3.0.jar"), files(plugins));
-        assertEquals(List.of("BGSArmor-1.3.0.jar", "BGSArmor-1.3.1.jar"), files(data.resolve("backups/BGSArmor")));
-    }
-
-    @Test
     void keepsOnlyTheNewestBackups() throws Exception {
         Path current = TestJars.write(plugins, "BGSArmor-1.0.0.jar", TestJars.pluginJar("BGSArmor", "1.0.0"));
         String[] versions = {"1.1.0", "1.2.0", "1.3.0"};

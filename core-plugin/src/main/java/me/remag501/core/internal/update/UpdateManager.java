@@ -227,24 +227,6 @@ public final class UpdateManager {
         checkNow(r -> { });
     }
 
-    /** {@code /bgs rollback}: stages the previous jar from backups (works offline). */
-    public void rollback(CommandSender sender, String query) {
-        Optional<BgsPlugin> p = BgsPluginRegistry.find(installedPlugins(), query);
-        if (p.isEmpty()) {
-            sender.sendMessage(unknown(query));
-            return;
-        }
-        runExclusive(sender, () -> {
-            try {
-                Staged s = installer.stageRollback(p.get().name(), p.get().repo(), p.get().installedText(),
-                        sender.getName());
-                return List.of(UpdateMessageUtil.staged(s), UpdateMessageUtil.restartHint(shortNameOf(s.plugin())));
-            } catch (InstallException e) {
-                return List.of(UpdateMessageUtil.error("Can't roll back " + p.get().name() + ": " + e.getMessage()));
-            }
-        });
-    }
-
     private Component unknown(String query) {
         return UpdateMessageUtil.error("Unknown BGS plugin '" + query + "'. Try: "
                 + String.join(", ", pluginNames()));
