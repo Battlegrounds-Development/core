@@ -58,7 +58,7 @@ class UpdateManagerTest {
         HeartbeatService heartbeat = new HeartbeatService(new AbilityManager(), registry);
         heartbeat.runTaskTimer(core, 0L, 1L);
         tasks = new TaskManager(heartbeat, registry);
-        manager = new UpdateManager(core, tasks, server.getPluginManager(), cfg, repo -> switch (repo) {
+        manager = new UpdateManager(core.getLogger(), tasks, server.getPluginManager(), cfg, repo -> switch (repo) {
             case "armor" -> List.of(release("1.4.0-rc.1"), release("1.3.1"), release("1.3.0"));
             case "core" -> List.of(release("1.0.0"));
             default -> List.of();

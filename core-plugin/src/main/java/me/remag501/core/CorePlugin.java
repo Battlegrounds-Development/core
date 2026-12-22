@@ -23,6 +23,7 @@ import me.remag501.core.internal.event.GlobalListener;
 import me.remag501.core.internal.command.CommandManager;
 import me.remag501.core.internal.task.HeartbeatService;
 import me.remag501.core.internal.task.TaskRegistry;
+import me.remag501.core.internal.update.GitHubClient;
 import me.remag501.core.internal.update.UpdateListener;
 import me.remag501.core.internal.update.UpdateManager;
 import me.remag501.core.internal.update.UpdaterConfig;
@@ -101,8 +102,11 @@ public class CorePlugin extends JavaPlugin {
         getCommand("bgs").setTabCompleter(commandManager);
 
         // 4. Updater: checks GitHub for newer BGS plugin releases and tells admins (never installs on its own)
-        updateManager = new UpdateManager(this, taskManager, getServer().getPluginManager(),
-                UpdaterConfig.from(getConfig().getConfigurationSection("updater")));
+        GitHubClient github = new GitHubClient(GitHubClient.API,
+                "BGSCore-Updater/" + getPluginMeta().getVersion(),
+                getDataFolder().toPath().resolve("updater-cache.json"));
+        updateManager = new UpdateManager(getLogger(), taskManager, getServer().getPluginManager(),
+                UpdaterConfig.from(getConfig().getConfigurationSection("updater")), github::releases);
         UpdateManager.UpdateCommand updateCommand = updateManager.new UpdateCommand();
         commandManager.registerSubcommand("update", updateCommand, UpdateManager.PERMISSION);
         commandManager.registerSubcommand("status", updateManager.new StatusCommand(), UpdateManager.PERMISSION);

@@ -51,6 +51,9 @@ public class GitHubClient {
         }
     }
 
+    /** GitHub's REST API. */
+    public static final String API = "https://api.github.com";
+
     private static final Pattern REPO_NAME = Pattern.compile("^[A-Za-z0-9_.-]{1,100}$");
     private static final Pattern JAR = Pattern.compile("(?i)^.+\\.jar$");
     private static final Pattern SOURCES = Pattern.compile("(?i)-(sources|javadoc)\\.jar$");
