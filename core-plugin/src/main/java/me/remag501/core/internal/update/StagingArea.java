@@ -31,7 +31,7 @@ import java.util.regex.Pattern;
  * </pre>
  * Nothing in {@code plugins/} changes until {@link #apply} runs while the server stops.
  */
-final class StagingArea {
+public final class StagingArea {
 
     /** What is staged for one plugin. {@code kind} is update, rollback or install. */
     record Staged(String plugin, String repo, String from, String to, String fileName, String sha256,
@@ -48,7 +48,7 @@ final class StagingArea {
     private final Path staged;
     private final Path backups;
 
-    StagingArea(Path dataFolder) {
+    public StagingArea(Path dataFolder) {
         this.tmp = dataFolder.resolve("updates").resolve("tmp");
         this.staged = dataFolder.resolve("updates").resolve("staged");
         this.backups = dataFolder.resolve("backups");

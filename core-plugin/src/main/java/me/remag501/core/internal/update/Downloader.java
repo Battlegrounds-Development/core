@@ -25,10 +25,10 @@ import java.util.regex.Pattern;
  * </ul>
  * The caller owns {@code dest} and deletes it on failure.
  */
-final class Downloader {
+public final class Downloader {
 
     /** Release downloads in the org; GitHub then redirects to its CDN. */
-    static final String RELEASE_PREFIX = "https://github.com/" + BgsPluginRegistry.ORG + "/";
+    public static final String RELEASE_PREFIX = "https://github.com/" + BgsPluginRegistry.ORG + "/";
     /** No BGS jar is anywhere near this; anything bigger is not what we asked for. */
     static final long MAX_BYTES = 64L * 1024 * 1024;
     private static final Pattern SHA256 = Pattern.compile("^[0-9a-fA-F]{64}$");
@@ -37,7 +37,7 @@ final class Downloader {
     private final String allowedPrefix;
     private final String userAgent;
 
-    Downloader(String allowedPrefix, String userAgent) {
+    public Downloader(String allowedPrefix, String userAgent) {
         this.allowedPrefix = allowedPrefix;
         this.userAgent = userAgent;
         this.http = HttpClient.newBuilder()

@@ -23,14 +23,20 @@ import me.remag501.core.internal.event.GlobalListener;
 import me.remag501.core.internal.command.CommandManager;
 import me.remag501.core.internal.task.HeartbeatService;
 import me.remag501.core.internal.task.TaskRegistry;
+import me.remag501.core.internal.update.Downloader;
+import me.remag501.core.internal.update.GitHubClient;
+import me.remag501.core.internal.update.Installer;
 import me.remag501.core.internal.update.ServerHooks;
+import me.remag501.core.internal.update.StagingArea;
 import me.remag501.core.internal.update.UpdateListener;
 import me.remag501.core.internal.update.UpdateManager;
-import me.remag501.core.internal.update.UpdaterConfig;
+import me.remag501.core.internal.update.UpdaterSettings;
 import me.remag501.core.internal.weapon.WeaponManager;
 import org.bukkit.Bukkit;
 import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
+
+import java.nio.file.Path;
 
 public class CorePlugin extends JavaPlugin {
 
@@ -103,10 +109,15 @@ public class CorePlugin extends JavaPlugin {
 
         // 4. Updater: checks GitHub for newer BGS plugin releases, tells admins, and installs on command
         //    (staged updates are swapped in from onDisable when the server stops)
+        String userAgent = "BGSCore-Updater/" + getPluginMeta().getVersion();
+        Path dataFolder = getDataFolder().toPath();
+        GitHubClient github = new GitHubClient(GitHubClient.API, userAgent, dataFolder.resolve("updater-cache.json"));
+        Installer installer = new Installer(new Downloader(Downloader.RELEASE_PREFIX, userAgent),
+                new StagingArea(dataFolder));
         ServerHooks serverHooks = new ServerHooks(getServer().getPluginManager(), getServer()::isStopping,
-                getServer().getUpdateFolderFile().toPath());
-        updateManager = new UpdateManager(this, taskManager, serverHooks,
-                UpdaterConfig.from(getConfig().getConfigurationSection("updater")));
+                dataFolder.toAbsolutePath().getParent(), getServer().getUpdateFolderFile().toPath());
+        updateManager = new UpdateManager(getLogger(), taskManager, serverHooks,
+                new UpdaterSettings(this::getConfig, this::saveConfig), github::releases, installer);
         UpdateManager.UpdateCommand updateCommand = updateManager.new UpdateCommand();
         commandManager.registerSubcommand("update", updateCommand, UpdateManager.PERMISSION);
         commandManager.registerSubcommand("status", updateManager.new StatusCommand(), UpdateManager.PERMISSION);

@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Optional;
 
 /** Downloads, verifies and stages releases, and stages rollbacks from backups. No Bukkit threads here. */
-final class Installer {
+public final class Installer {
 
     /** A reason an install was refused, worded for the admin. */
     static final class InstallException extends Exception {
@@ -23,7 +23,7 @@ final class Installer {
     private final Downloader downloader;
     private final StagingArea area;
 
-    Installer(Downloader downloader, StagingArea area) {
+    public Installer(Downloader downloader, StagingArea area) {
         this.downloader = downloader;
         this.area = area;
     }
