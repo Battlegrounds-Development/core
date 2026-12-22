@@ -35,6 +35,7 @@ public class CorePlugin extends JavaPlugin {
 
     private TaskRegistry taskRegistry;
     private UpdateManager updateManager;
+    private TaskManager taskManager;
 
     @Override
     public void onEnable() {
@@ -52,7 +53,7 @@ public class CorePlugin extends JavaPlugin {
         HeartbeatService heartbeat = new HeartbeatService(abilityManager, taskRegistry);
 
         // Now 'heartbeat' is fully formed and ready to be injected
-        TaskManager taskManager = new TaskManager(heartbeat, taskRegistry);
+        taskManager = new TaskManager(heartbeat, taskRegistry);
         EventManager eventManager = new EventManager(eventRegistry);
         CommandManager commandManager = new CommandManager(getPluginMeta().getVersion());
         NamespaceManager namespaceManager = new NamespaceManager();
@@ -100,7 +101,8 @@ public class CorePlugin extends JavaPlugin {
         getCommand("bgs").setTabCompleter(commandManager);
 
         // 4. Updater: checks GitHub for newer BGS plugin releases and tells admins (never installs on its own)
-        updateManager = new UpdateManager(this, UpdaterConfig.from(getConfig().getConfigurationSection("updater")));
+        updateManager = new UpdateManager(this, taskManager, getServer().getPluginManager(),
+                UpdaterConfig.from(getConfig().getConfigurationSection("updater")));
         UpdateManager.UpdateCommand updateCommand = updateManager.new UpdateCommand();
         commandManager.registerSubcommand("update", updateCommand, UpdateManager.PERMISSION);
         commandManager.registerSubcommand("status", updateManager.new StatusCommand(), UpdateManager.PERMISSION);
@@ -118,6 +120,9 @@ public class CorePlugin extends JavaPlugin {
     public void onDisable() {
         if (updateManager != null) {
             updateManager.stop();
+        }
+        if (taskManager != null) {
+            taskManager.shutdown();
         }
         taskRegistry.getAllTasks().clear();
         // Services are automatically unregistered by Bukkit when the plugin disables!

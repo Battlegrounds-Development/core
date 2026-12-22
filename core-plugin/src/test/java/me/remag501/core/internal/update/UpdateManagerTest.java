@@ -1,5 +1,9 @@
 package me.remag501.core.internal.update;
 
+import me.remag501.core.internal.ability.AbilityManager;
+import me.remag501.core.internal.task.HeartbeatService;
+import me.remag501.core.internal.task.TaskManager;
+import me.remag501.core.internal.task.TaskRegistry;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.command.Command;
@@ -33,6 +37,7 @@ class UpdateManagerTest {
 
     private ServerMock server;
     private UpdateManager manager;
+    private TaskManager tasks;
 
     private static ReleaseInfo release(String version) {
         Version v = Version.parse(version).orElseThrow();
@@ -48,7 +53,12 @@ class UpdateManagerTest {
         PluginMock core = MockBukkit.createMockPlugin("BGSCore", "1.0.0");
         UpdaterConfig cfg = new UpdaterConfig(true, false, 0, true, UpdaterConfig.Channel.RELEASE,
                 Map.of(), Map.of(), Map.of());
-        manager = new UpdateManager(core, cfg, repo -> switch (repo) {
+        // Core's task system, as CorePlugin wires it: the heartbeat runs every tick.
+        TaskRegistry registry = new TaskRegistry();
+        HeartbeatService heartbeat = new HeartbeatService(new AbilityManager(), registry);
+        heartbeat.runTaskTimer(core, 0L, 1L);
+        tasks = new TaskManager(heartbeat, registry);
+        manager = new UpdateManager(core, tasks, server.getPluginManager(), cfg, repo -> switch (repo) {
             case "armor" -> List.of(release("1.4.0-rc.1"), release("1.3.1"), release("1.3.0"));
             case "core" -> List.of(release("1.0.0"));
             default -> List.of();
@@ -60,13 +70,22 @@ class UpdateManagerTest {
 
     @AfterEach
     void tearDown() {
+        tasks.shutdown();
         MockBukkit.unmock();
     }
 
     private void runCheck() {
         manager.checkNow(r -> { });
-        server.getScheduler().waitAsyncTasksFinished();
-        server.getScheduler().performOneTick();
+        settle();
+    }
+
+    /** Waits for the background check, then lets the heartbeat hand the result to the main thread. */
+    private void settle() {
+        long deadline = System.currentTimeMillis() + 10_000;
+        while (manager.busy() && System.currentTimeMillis() < deadline) {
+            Thread.onSpinWait();
+        }
+        server.getScheduler().performTicks(2);
     }
 
     private static List<String> drain(PlayerMock p) {
