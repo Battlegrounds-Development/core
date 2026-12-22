@@ -43,7 +43,7 @@ The update commands need `bgs.update` (default: op). Admins with it are told abo
 
 ### Update checks
 
-BGSCore checks GitHub for newer releases of the installed BGS plugins at startup and every 6 hours. It **only notifies**: nothing is downloaded or installed on its own, and a failed check never affects the server. GitHub is asked at most once per plugin per check, and unchanged answers are cached in `plugins/BGSCore/updater-cache.json`.
+BGSCore checks GitHub for newer releases of the installed BGS plugins at startup and every 6 hours. It **only notifies**: nothing is downloaded or installed on its own, and a failed check never affects the server. GitHub is asked once per plugin per check; answers that haven't changed since the last check don't count against GitHub's hourly limit.
 
 Settings are under `updater:` in `plugins/BGSCore/config.yml`:
 

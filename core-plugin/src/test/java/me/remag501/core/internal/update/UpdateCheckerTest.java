@@ -36,7 +36,7 @@ class UpdateCheckerTest {
 
     private final UpdateChecker checker = new UpdateChecker(repo -> {
         if (repo.equals("broken")) {
-            throw new GitHubClient.LookupException("can't reach GitHub", false);
+            throw new GitHubClient.LookupException("can't reach GitHub");
         }
         return repo.equals("armor") ? ARMOR : List.of();
     });

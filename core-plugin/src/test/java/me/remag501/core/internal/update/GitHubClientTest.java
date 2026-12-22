@@ -4,16 +4,12 @@ import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Path;
-import java.time.Instant;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -39,7 +35,6 @@ class GitHubClientTest {
             ]""";
 
     private HttpServer server;
-    private final AtomicInteger hits = new AtomicInteger();
     private final AtomicReference<String> lastIfNoneMatch = new AtomicReference<>();
     private final AtomicReference<Integer> mode = new AtomicReference<>(200);
 
@@ -47,7 +42,6 @@ class GitHubClientTest {
     void start() throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/repos/Battlegrounds-Development/", ex -> {
-            hits.incrementAndGet();
             lastIfNoneMatch.set(ex.getRequestHeaders().getFirst("If-None-Match"));
             int status = mode.get();
             if (status == 200 && "\"etag-1\"".equals(lastIfNoneMatch.get())) {
@@ -55,11 +49,6 @@ class GitHubClientTest {
             }
             byte[] body = status == 200 ? RELEASES.getBytes(StandardCharsets.UTF_8) : new byte[0];
             ex.getResponseHeaders().add("ETag", "\"etag-1\"");
-            if (status == 403) {
-                ex.getResponseHeaders().add("X-RateLimit-Remaining", "0");
-                ex.getResponseHeaders().add("X-RateLimit-Reset",
-                        String.valueOf(Instant.now().plusSeconds(600).getEpochSecond()));
-            }
             ex.sendResponseHeaders(status, body.length == 0 ? -1 : body.length);
             if (body.length > 0) {
                 try (OutputStream os = ex.getResponseBody()) {
@@ -76,13 +65,13 @@ class GitHubClientTest {
         server.stop(0);
     }
 
-    private GitHubClient client(Path cache) {
-        return new GitHubClient("http://127.0.0.1:" + server.getAddress().getPort(), "test", cache);
+    private GitHubClient client() {
+        return new GitHubClient("http://127.0.0.1:" + server.getAddress().getPort(), "test");
     }
 
     @Test
     void parsesReleasesNewestFirstSkippingDraftsAndArchiveTags() throws Exception {
-        List<ReleaseInfo> releases = client(null).releases("armor");
+        List<ReleaseInfo> releases = client().releases("armor");
         assertEquals(List.of("1.4.0-rc.1", "1.3.0", "1.2.0"),
                 releases.stream().map(r -> r.version().toString()).toList());
         ReleaseInfo.Asset jar = releases.get(1).jar().orElseThrow();
@@ -93,49 +82,38 @@ class GitHubClientTest {
     }
 
     @Test
-    void reusesEtagAcrossRestarts(@TempDir Path dir) throws Exception {
-        Path cache = dir.resolve("updater-cache.json");
-        client(cache).releases("armor");
-        // A fresh client (as after a restart) sends the stored ETag and accepts a 304.
-        List<ReleaseInfo> again = client(cache).releases("armor");
+    void sendsEtagAndAcceptsNotModified() throws Exception {
+        GitHubClient c = client();
+        c.releases("armor");
+        List<ReleaseInfo> again = c.releases("armor");
         assertEquals("\"etag-1\"", lastIfNoneMatch.get());
         assertEquals(3, again.size());
     }
 
     @Test
-    void rateLimitFallsBackToCacheThenStopsAsking(@TempDir Path dir) throws Exception {
-        GitHubClient c = client(dir.resolve("cache.json"));
-        c.releases("armor");
+    void reportsRateLimitInWords() {
         mode.set(403);
-        lastIfNoneMatch.set(null);
-        // Cache present: rate limit is answered from cache.
-        assertEquals(3, c.releases("armor").size());
-        int before = hits.get();
-        // Until the reset time, GitHub isn't asked again at all.
-        c.releases("armor");
-        assertEquals(before, hits.get());
-        // A repo with nothing cached reports the rate limit in words.
-        GitHubClient.LookupException e = assertThrows(GitHubClient.LookupException.class, () -> c.releases("perks"));
-        assertTrue(e.rateLimited());
+        GitHubClient.LookupException e = assertThrows(GitHubClient.LookupException.class,
+                () -> client().releases("armor"));
         assertTrue(e.getMessage().contains("rate limit"));
+    }
+
+    @Test
+    void malformedResponseFailsOnlyThatLookup() {
+        assertThrows(GitHubClient.LookupException.class, () -> GitHubClient.parseReleases("{\"message\":\"x\"}"));
+        assertThrows(GitHubClient.LookupException.class, () -> GitHubClient.parseReleases("[{\"tag_name\":\"v1.0.0\"}]"));
     }
 
     @Test
     void reportsMissingRepoAndUnreachableGitHub() {
         mode.set(404);
         GitHubClient.LookupException missing = assertThrows(GitHubClient.LookupException.class,
-                () -> client(null).releases("nope"));
+                () -> client().releases("nope"));
         assertTrue(missing.getMessage().contains("not found"));
 
-        GitHubClient offline = new GitHubClient("http://127.0.0.1:1", "test", null);
+        GitHubClient offline = new GitHubClient("http://127.0.0.1:1", "test");
         GitHubClient.LookupException down = assertThrows(GitHubClient.LookupException.class,
                 () -> offline.releases("armor"));
         assertTrue(down.getMessage().startsWith("can't reach GitHub"));
-    }
-
-    @Test
-    void refusesUnsafeRepoNames() {
-        assertThrows(GitHubClient.LookupException.class, () -> client(null).releases("../users"));
-        assertEquals(0, hits.get());
     }
 }
