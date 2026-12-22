@@ -11,7 +11,6 @@ import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.PluginManager;
-import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -21,6 +20,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * Bukkit side of the updater (phase 1: check and notify, no downloads).
@@ -35,7 +35,7 @@ public final class UpdateManager {
 
     private static final String PERIODIC_CHECK = "updater-periodic-check";
 
-    private final JavaPlugin core;
+    private final Logger logger;
     private final TaskManager tasks;
     private final PluginManager plugins;
     private final UpdaterConfig config;
@@ -45,19 +45,17 @@ public final class UpdateManager {
     private final AtomicBoolean checking = new AtomicBoolean();
 
     /**
+     * Everything is passed in by {@code CorePlugin}; the updater never holds the plugin itself.
+     *
+     * @param logger  where to log check results
      * @param tasks   Core's task system: every delay, repeat and off-main-thread step goes through it
      * @param plugins where to read the installed plugins from
+     * @param lookup  answers "which releases does this repo have": a {@link GitHubClient} on the
+     *                server, a fake in tests
      */
-    public UpdateManager(JavaPlugin core, TaskManager tasks, PluginManager plugins, UpdaterConfig config) {
-        this(core, tasks, plugins, config, new GitHubClient("https://api.github.com",
-                "BGSCore-Updater/" + core.getPluginMeta().getVersion(),
-                core.getDataFolder().toPath().resolve("updater-cache.json"))::releases);
-    }
-
-    /** {@code lookup} answers "which releases does this repo have"; tests pass a fake. */
-    UpdateManager(JavaPlugin core, TaskManager tasks, PluginManager plugins, UpdaterConfig config,
-                  UpdateChecker.ReleaseLookup lookup) {
-        this.core = core;
+    public UpdateManager(Logger logger, TaskManager tasks, PluginManager plugins, UpdaterConfig config,
+                         UpdateChecker.ReleaseLookup lookup) {
+        this.logger = logger;
         this.tasks = tasks;
         this.plugins = plugins;
         this.config = config;
@@ -68,7 +66,7 @@ public final class UpdateManager {
     /** Starts the startup check and the periodic re-check, as configured. */
     public void start() {
         if (!config.enabled()) {
-            core.getLogger().info("Updater disabled in config.yml (updater.enabled: false).");
+            logger.info("Updater disabled in config.yml (updater.enabled: false).");
             return;
         }
         if (config.checkOnStartup()) {
@@ -99,7 +97,7 @@ public final class UpdateManager {
             try {
                 report = checker.check(plugins, config);
             } catch (RuntimeException e) {
-                core.getLogger().log(Level.WARNING, "Update check failed", e);
+                logger.log(Level.WARNING, "Update check failed", e);
                 checking.set(false);
                 return;
             }
@@ -127,9 +125,9 @@ public final class UpdateManager {
     private void logSummary(Report report) {
         List<String> lines = UpdateMessages.consoleSummary(report);
         if (lines.isEmpty()) {
-            core.getLogger().info("All " + report.plugins().size() + " BGS plugins are up to date.");
+            logger.info("All " + report.plugins().size() + " BGS plugins are up to date.");
         }
-        lines.forEach(core.getLogger()::info);
+        lines.forEach(logger::info);
     }
 
     /** Called by {@link UpdateListener} when a player joins: tells admins about pending updates. */
