@@ -4,7 +4,16 @@ import me.remag501.core.api.combat.TargetCategory;
 import me.remag501.core.api.combat.WeaponType;
 import org.bukkit.Material;
 import org.bukkit.Tag;
-import org.bukkit.entity.*;
+import org.bukkit.entity.AbstractArrow;
+import org.bukkit.entity.Boss;
+import org.bukkit.entity.ComplexLivingEntity;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.EntityType;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
+import org.bukkit.entity.Raider;
+import org.bukkit.entity.Witch;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -27,7 +36,10 @@ public class CombatMathListener implements Listener {
 
         // Map to your Enums
         WeaponType weapon = identifyWeapon(attacker);
-        TargetCategory target = identifyCategory(victim);
+        TargetCategory victimCategory = identifyCategory(victim);
+        // Source defense is about what hit the victim: the shooter for projectiles
+        TargetCategory attackerCategory = identifyCategory(
+                attacker instanceof Projectile proj && proj.getShooter() instanceof Entity shooter ? shooter : attacker);
 
         // Calculate
         float finalDamage = combatManager.calculateFinalDamage(
@@ -35,7 +47,8 @@ public class CombatMathListener implements Listener {
                 victim.getUniqueId(),
                 (float) event.getDamage(),
                 weapon,
-                target
+                victimCategory,
+                attackerCategory
         );
 
         // Mutate the event so following listeners see the new value

@@ -6,8 +6,13 @@ import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
 import java.time.Duration;
-import java.util.*;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Level;
 
 public class AbilityManager implements AbilityService {
 
@@ -19,22 +24,31 @@ public class AbilityManager implements AbilityService {
             Player player = Bukkit.getPlayer(uuid);
             if (player == null) continue;
 
-            Map<String, AbilityState> abilities = storage.get(uuid);
-            abilities.values().forEach(AbilityState::tick);
-
-            updateXPBar(player, abilities);
-
-            // Cleanup expired cooldowns
-            abilities.entrySet().removeIf(entry -> {
-                boolean expired = entry.getValue().isExpired();
-                if (expired && entry.getKey().equals(xpBarOwners.get(uuid))) {
-                    xpBarOwners.remove(uuid);
-                    player.setLevel(0);
-                    player.setExp(0);
-                }
-                return expired;
-            });
+            try {
+                tickPlayer(uuid, player, storage.get(uuid));
+            } catch (RuntimeException e) {
+                // One bad ability state must not stop every other player's abilities from ticking
+                Bukkit.getLogger().log(Level.SEVERE, "[BGSCore] Ability tick failed for " + player.getName(), e);
+            }
         }
+    }
+
+    private void tickPlayer(UUID uuid, Player player, Map<String, AbilityState> abilities) {
+        if (abilities == null) return;
+        abilities.values().forEach(AbilityState::tick);
+
+        updateXPBar(player, abilities);
+
+        // Cleanup expired cooldowns
+        abilities.entrySet().removeIf(entry -> {
+            boolean expired = entry.getValue().isExpired();
+            if (expired && entry.getKey().equals(xpBarOwners.get(uuid))) {
+                xpBarOwners.remove(uuid);
+                player.setLevel(0);
+                player.setExp(0);
+            }
+            return expired;
+        });
     }
 
     private void updateXPBar(Player player, Map<String, AbilityState> abilities) {
