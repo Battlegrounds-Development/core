@@ -58,6 +58,12 @@ public final class UpdateChecker {
         public long errors() {
             return plugins.stream().filter(p -> p.state() == State.ERROR).count();
         }
+
+        /** The status of the plugin {@code query} names (name, short name or repo), if it was checked. */
+        public Optional<PluginStatus> find(String query) {
+            return BgsPluginRegistry.find(plugins.stream().map(PluginStatus::plugin).toList(), query)
+                    .flatMap(p -> plugins.stream().filter(s -> s.plugin().equals(p)).findFirst());
+        }
     }
 
     private final ReleaseLookup lookup;

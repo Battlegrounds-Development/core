@@ -4,6 +4,9 @@ import me.remag501.core.internal.ability.AbilityManager;
 import me.remag501.core.internal.task.HeartbeatService;
 import me.remag501.core.internal.task.TaskManager;
 import me.remag501.core.internal.task.TaskRegistry;
+import me.remag501.core.internal.update.command.StatusCommand;
+import me.remag501.core.internal.update.command.UpdateCommand;
+import me.remag501.core.internal.update.command.VersionsCommand;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.command.Command;
@@ -123,18 +126,18 @@ class UpdateManagerTest {
         PlayerMock admin = server.addPlayer();
         admin.setOp(true);
 
-        manager.new StatusCommand().onCommand(admin, BGS, "status", new String[0]);
+        new StatusCommand(manager).onCommand(admin, BGS, "status", new String[0]);
         List<String> status = drain(admin);
         assertTrue(status.stream().anyMatch(m -> m.contains("BGSArmor 1.3.0") && m.contains("1.3.1 available")),
                 status.toString());
         assertTrue(status.stream().anyMatch(m -> m.contains("BGSCore 1.0.0") && m.contains("up to date")));
 
-        manager.new VersionsCommand().onCommand(admin, BGS, "versions", new String[] {"armor"});
+        new VersionsCommand(manager).onCommand(admin, BGS, "versions", new String[] {"armor"});
         List<String> versions = drain(admin);
         assertTrue(versions.stream().anyMatch(m -> m.contains("1.3.0") && m.contains("installed")), versions.toString());
         assertTrue(versions.stream().anyMatch(m -> m.contains("1.4.0-rc.1") && m.contains("rc")));
 
-        var update = manager.new UpdateCommand();
+        var update = new UpdateCommand(manager);
         update.onCommand(admin, BGS, "update", new String[] {"armor"});
         assertTrue(drain(admin).stream().anyMatch(m -> m.contains("BGSArmor-1.3.1.jar")));
         update.onCommand(admin, BGS, "update", new String[] {"armor", "1.4.0-rc.1"});
@@ -155,7 +158,7 @@ class UpdateManagerTest {
     @Test
     void consoleSummaryNamesEachUpdate() {
         runCheck();
-        List<String> lines = UpdateMessages.consoleSummary(manager.lastReport().orElseThrow());
+        List<String> lines = UpdateMessageUtil.consoleSummary(manager.lastReport().orElseThrow());
         assertTrue(lines.get(0).startsWith("Updates available (1 of 2 plugins)"), lines.toString());
         assertTrue(lines.get(1).contains("BGSArmor") && lines.get(1).contains("1.3.0 -> 1.3.1"));
     }
