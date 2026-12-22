@@ -14,7 +14,7 @@ Settled by the owner (2026-12-19) or confirmed by PRs. Don't re-ask these.
 - `CombatStatsService.calculateFinalDamage` keeps its public signature and old one-category semantics; the attacker/victim split is an internal overload (core#10).
 
 ## Events and tasks
-- Core code follows the wiring rules in architecture.md ("How Core code is wired"): classes get only what they use through their constructor, only `CorePlugin` touches the plugin, the server and listener registration, and all scheduling goes through `TaskManager` (owner reviews on core#12).
+- Core code follows the wiring rules in architecture.md ("How Core code is wired"): classes get only what they use through their constructor, only `CorePlugin` touches the plugin, the server and listener registration, and all scheduling goes through `TaskManager` (owner reviews on core#12). Commands are top-level `*Command` classes and static-only classes end in `Util`; see "Code structure" in conventions.md, which applies to every repo.
 - Each event subscription runs **exactly once** per event (core#8). Effects that were tuned around double firing get retuned, not preserved.
 - Task keys match by **exact** category, not prefix (core#9). `delay(0, ...)` runs on the next tick.
 - Subscriptions and tasks are dropped when the plugin that created them disables (core#8, core#9).

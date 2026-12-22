@@ -36,6 +36,8 @@ Packages: API in `me.remag501.core.api.*`, implementation in `me.remag501.core.i
    Nothing else uses the Bukkit scheduler.
 4. **Listeners are their own classes.** Each `*Listener` only forwards events to a manager and is registered in `CorePlugin.onEnable`. Managers never implement `Listener`. `EventService` is for plugins outside Core.
 
+5. **Commands and helpers follow "Code structure" in conventions.md.** Each `/bgs` subcommand is a top-level `*Command` class in its feature's `command/` package (for example `internal/update/command/`), built and registered in `CorePlugin` with `registerSubcommand`. Static-only helpers end in `Util` and stay in their feature package.
+
 Why: each class shows its real dependencies, can be tested with MockBukkit or plain fakes, and all wiring sits in one place.
 
 Older code predates these rules. For example, `WeaponManager` takes the plugin, and `CorePlugin` registers an anonymous Oraxen listener. Don't copy those patterns. Follow the rules for new or changed code.

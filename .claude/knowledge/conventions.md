@@ -29,6 +29,12 @@ export GITHUB_ACTOR=<your-github-user> GITHUB_TOKEN=$(gh auth token)   # needed 
 - A PR that changes what players or admins see or do has a **Behaviour change** section.
 - Don't change workflows, `gradle/`, `settings.gradle`, plugin versions or README badges in feature PRs.
 
+## Code structure
+- **Commands are top-level classes.** A class that implements `CommandExecutor` (and `TabCompleter`, if it completes) gets its own file in a `command/` package and ends in `Command` (`PerksCommand`, `UpdateCommand`). It takes what it needs through its constructor, usually the manager it calls. No inner or anonymous command classes. The command reads arguments and replies; the work stays in the manager.
+- **Static methods are stateless.** No static mutable fields or singletons: state lives in an instance passed in through the constructor. `static final` constants are fine.
+- **A class made only of static methods ends in `Util`** and has a private constructor. In a plugin it goes in a `util/` package (`ItemUtil`); in Core it stays in the feature package that uses it (`internal/update/UpdateMessageUtil`).
+- Some existing code predates these rules (other package names, helpers without `Util`). Follow them for new or changed code; don't rename old code inside an unrelated change.
+
 ## Server rules for code
 - No blocking I/O on the main thread (saves go to a background writer, and `onDisable` flushes synchronously). No Bukkit API calls from async threads.
 - Key per-player state by `UUID`, never `Player`, and clean it up on quit.
