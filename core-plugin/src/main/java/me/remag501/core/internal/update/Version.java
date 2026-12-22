@@ -2,6 +2,7 @@ package me.remag501.core.internal.update;
 
 import java.util.Comparator;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -37,7 +38,7 @@ public final class Version implements Comparable<Version> {
             .thenComparingInt(v -> v.rc < 0 ? Integer.MAX_VALUE : v.rc)
             // Dev builds sort after the tag they were built on.
             .thenComparingInt(v -> v.commitsAhead)
-            .thenComparing(v -> v.dirty || v.snapshot);
+            .thenComparing(v -> v.devBuild);
 
     private final String raw;
     private final int major;
@@ -45,21 +46,16 @@ public final class Version implements Comparable<Version> {
     private final int patch;
     private final int rc;
     private final int commitsAhead;
-    private final String commit;
-    private final boolean dirty;
-    private final boolean snapshot;
+    private final boolean devBuild;
 
-    private Version(String raw, int major, int minor, int patch, int rc, int commitsAhead,
-                    String commit, boolean dirty, boolean snapshot) {
+    private Version(String raw, int major, int minor, int patch, int rc, int commitsAhead, boolean devBuild) {
         this.raw = raw;
         this.major = major;
         this.minor = minor;
         this.patch = patch;
         this.rc = rc;
         this.commitsAhead = commitsAhead;
-        this.commit = commit;
-        this.dirty = dirty;
-        this.snapshot = snapshot;
+        this.devBuild = devBuild;
     }
 
     /** Parses a version or a {@code v}-prefixed tag; empty if it isn't a BGS version. */
@@ -67,11 +63,11 @@ public final class Version implements Comparable<Version> {
         if (text == null) {
             return Optional.empty();
         }
-        Matcher m = FORMAT.matcher(text.trim());
+        String raw = text.trim();
+        Matcher m = FORMAT.matcher(raw);
         if (!m.matches()) {
             return Optional.empty();
         }
-        String raw = text.trim();
         if (raw.toLowerCase(Locale.ROOT).startsWith("v")) {
             raw = raw.substring(1);
         }
@@ -82,9 +78,7 @@ public final class Version implements Comparable<Version> {
                 Integer.parseInt(m.group(3)),
                 m.group(4) == null ? -1 : Integer.parseInt(m.group(4)),
                 m.group(5) == null ? 0 : Integer.parseInt(m.group(5)),
-                m.group(6) == null ? null : m.group(6).toLowerCase(Locale.ROOT),
-                m.group(7) != null,
-                m.group(8) != null));
+                m.group(5) != null || m.group(6) != null || m.group(7) != null || m.group(8) != null));
     }
 
     public int major() {
@@ -98,7 +92,7 @@ public final class Version implements Comparable<Version> {
 
     /** True for anything that isn't exactly a tagged release or RC. */
     public boolean isDevBuild() {
-        return commitsAhead > 0 || commit != null || dirty || snapshot;
+        return devBuild;
     }
 
     /** True for a plain {@code X.Y.Z} release. */
@@ -120,14 +114,15 @@ public final class Version implements Comparable<Version> {
         return compareTo(other) > 0;
     }
 
+    /** Equal when they sort the same: {@code 1.3.0} equals {@code v1.3.0}. Builds differing only by commit are equal. */
     @Override
     public boolean equals(Object o) {
-        return o instanceof Version v && compareTo(v) == 0 && java.util.Objects.equals(commit, v.commit);
+        return o instanceof Version v && compareTo(v) == 0;
     }
 
     @Override
     public int hashCode() {
-        return java.util.Objects.hash(major, minor, patch, rc, commitsAhead, commit, dirty, snapshot);
+        return Objects.hash(major, minor, patch, rc, commitsAhead, devBuild);
     }
 
     @Override
