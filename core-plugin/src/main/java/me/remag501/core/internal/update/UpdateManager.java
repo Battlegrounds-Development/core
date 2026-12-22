@@ -1,12 +1,12 @@
 package me.remag501.core.internal.update;
 
+import me.remag501.core.internal.task.TaskManager;
 import me.remag501.core.internal.update.BgsPluginRegistry.BgsPlugin;
 import me.remag501.core.internal.update.Installer.InstallException;
 import me.remag501.core.internal.update.StagingArea.Staged;
 import me.remag501.core.internal.update.UpdateChecker.PluginStatus;
 import me.remag501.core.internal.update.UpdateChecker.Report;
 import net.kyori.adventure.text.Component;
-import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -14,7 +14,6 @@ import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.bukkit.scheduler.BukkitTask;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -45,7 +44,11 @@ public final class UpdateManager {
     public static final String PERMISSION = "bgs.update";
     public static final String INSTALL_PERMISSION = "bgs.update.install";
 
+    private static final String PERIODIC_CHECK = "updater-periodic-check";
+
     private final JavaPlugin core;
+    private final TaskManager tasks;
+    private final ServerHooks server;
     private volatile UpdaterConfig config;
     private final BgsPluginRegistry registry;
     private final UpdateChecker checker;
@@ -53,18 +56,24 @@ public final class UpdateManager {
     private final AtomicReference<Report> lastReport = new AtomicReference<>();
     private final AtomicBoolean checking = new AtomicBoolean();
     private final AtomicBoolean installing = new AtomicBoolean();
-    private BukkitTask periodic;
 
-    public UpdateManager(JavaPlugin core, UpdaterConfig config) {
-        this(core, config,
+    /**
+     * @param tasks  Core's task system: every delay, repeat and off-main-thread step goes through it
+     * @param server what the updater needs from the server
+     */
+    public UpdateManager(JavaPlugin core, TaskManager tasks, ServerHooks server, UpdaterConfig config) {
+        this(core, tasks, server, config,
                 new GitHubClient("https://api.github.com", userAgent(core),
                         core.getDataFolder().toPath().resolve("updater-cache.json"))::releases,
                 new Downloader(Downloader.RELEASE_PREFIX, userAgent(core)));
     }
 
     /** Tests pass a fake release lookup and a downloader pointed at a local server. */
-    UpdateManager(JavaPlugin core, UpdaterConfig config, UpdateChecker.ReleaseLookup lookup, Downloader downloader) {
+    UpdateManager(JavaPlugin core, TaskManager tasks, ServerHooks server, UpdaterConfig config,
+                  UpdateChecker.ReleaseLookup lookup, Downloader downloader) {
         this.core = core;
+        this.tasks = tasks;
+        this.server = server;
         this.config = config;
         this.registry = new BgsPluginRegistry(config.repos());
         this.checker = new UpdateChecker(lookup);
@@ -88,11 +97,14 @@ public final class UpdateManager {
         }
         if (config.checkOnStartup()) {
             // One tick later, so every plugin has finished enabling and reports its real version.
-            Bukkit.getScheduler().runTask(core, () -> checkNow(this::logSummary));
+            tasks.delay(1, () -> checkNow(this::logSummary));
         }
         if (config.checkIntervalHours() > 0) {
-            long ticks = config.checkIntervalHours() * 60L * 60L * 20L;
-            periodic = Bukkit.getScheduler().runTaskTimer(core, () -> checkNow(this::logSummary), ticks, ticks);
+            int ticks = (int) Math.min(Integer.MAX_VALUE, config.checkIntervalHours() * 60L * 60L * 20L);
+            tasks.subscribe(TaskManager.CORE_OWNER, PERIODIC_CHECK, ticks, ticks, elapsed -> {
+                checkNow(this::logSummary);
+                return false;
+            });
         }
     }
 
@@ -101,13 +113,11 @@ public final class UpdateManager {
      * updates are swapped in. BGSCore is disabled after every plugin that depends on it.
      */
     public void stop() {
-        if (periodic != null) {
-            periodic.cancel();
-        }
+        tasks.stopTask(TaskManager.CORE_OWNER, PERIODIC_CHECK);
         if (installer.area().list().isEmpty()) {
             return;
         }
-        if (!Bukkit.isStopping()) {
+        if (!server.stopping().getAsBoolean()) {
             core.getLogger().info("Staged updates are kept; they apply when the server stops (not on reload).");
             return;
         }
@@ -118,7 +128,7 @@ public final class UpdateManager {
         // The old jars are found in plugins/ by their plugin.yml name (see StagingArea#apply).
         Path pluginsDir = core.getDataFolder().toPath().toAbsolutePath().getParent();
         // Paper's plugins/update folder: a jar there replaces the same-named jar at the next start.
-        Path updateFolder = Bukkit.getUpdateFolderFile().toPath();
+        Path updateFolder = server.updateFolder();
         installer.area().apply(pluginsDir, updateFolder, config.keepBackups())
                 .forEach(core.getLogger()::info);
     }
@@ -130,7 +140,7 @@ public final class UpdateManager {
         }
         List<BgsPlugin> plugins = installedPlugins(); // plugin list is read on the main thread
         UpdaterConfig cfg = config;
-        Bukkit.getScheduler().runTaskAsynchronously(core, () -> {
+        tasks.async(() -> {
             Report report;
             try {
                 report = checker.check(plugins, cfg);
@@ -140,19 +150,14 @@ public final class UpdateManager {
                 return;
             }
             lastReport.set(report);
-            try {
-                if (core.isEnabled()) {
-                    Bukkit.getScheduler().runTask(core, () -> done.accept(report));
-                }
-            } finally {
-                checking.set(false); // after the reply is queued, so "not busy" means "reply on its way"
-            }
+            tasks.runOnMain(() -> done.accept(report));
+            checking.set(false); // after the reply is queued, so "not busy" means "reply on its way"
         });
     }
 
     private List<BgsPlugin> installedPlugins() {
         List<BgsPluginRegistry.Installed> installed = new ArrayList<>();
-        for (Plugin p : Bukkit.getPluginManager().getPlugins()) {
+        for (Plugin p : server.plugins().getPlugins()) {
             var meta = p.getPluginMeta();
             installed.add(new BgsPluginRegistry.Installed(meta.getName(), meta.getVersion(), meta.getWebsite()));
         }
@@ -184,11 +189,11 @@ public final class UpdateManager {
             return;
         }
         // Slightly later, so it isn't buried under join messages from other plugins.
-        Bukkit.getScheduler().runTaskLater(core, () -> {
+        tasks.delay(60, () -> {
             if (player.isOnline()) {
                 player.sendMessage(UpdateMessages.joinNotice(todo, player.hasPermission(INSTALL_PERMISSION)));
             }
-        }, 60L);
+        });
     }
 
     // ------------------------------------------------------------------ commands
@@ -593,7 +598,7 @@ public final class UpdateManager {
             sender.sendMessage(UpdateMessages.error("Another update is being downloaded; try again in a moment."));
             return;
         }
-        Bukkit.getScheduler().runTaskAsynchronously(core, () -> {
+        tasks.async(() -> {
             try {
                 List<Component> out;
                 try {
@@ -603,9 +608,7 @@ public final class UpdateManager {
                     out = List.of(UpdateMessages.error("Update failed: " + e.getMessage()));
                 }
                 List<Component> messages = out;
-                if (core.isEnabled()) {
-                    Bukkit.getScheduler().runTask(core, () -> messages.forEach(sender::sendMessage));
-                }
+                tasks.runOnMain(() -> messages.forEach(sender::sendMessage));
             } finally {
                 installing.set(false); // after the reply is queued
             }

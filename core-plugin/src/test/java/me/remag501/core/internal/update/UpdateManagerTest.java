@@ -1,5 +1,9 @@
 package me.remag501.core.internal.update;
 
+import me.remag501.core.internal.ability.AbilityManager;
+import me.remag501.core.internal.task.HeartbeatService;
+import me.remag501.core.internal.task.TaskManager;
+import me.remag501.core.internal.task.TaskRegistry;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.command.Command;
@@ -37,6 +41,7 @@ class UpdateManagerTest {
     private PluginMock core;
     private TestJars github;
     private UpdateManager manager;
+    private TaskManager tasks;
 
     @BeforeEach
     void setUp() throws IOException {
@@ -54,7 +59,14 @@ class UpdateManagerTest {
                 github.release("core", "1.0.0", "BGSCore-1.0.0.jar", TestJars.pluginJar("BGSCore", "1.0.0")));
         UpdaterConfig cfg = new UpdaterConfig(true, false, 0, true, UpdaterConfig.Channel.RELEASE,
                 Map.of(), Map.of(), Map.of(), 3);
-        manager = new UpdateManager(core, cfg, repo -> switch (repo) {
+        // Core's task system, as CorePlugin wires it: the heartbeat runs every tick.
+        TaskRegistry registry = new TaskRegistry();
+        HeartbeatService heartbeat = new HeartbeatService(new AbilityManager(), registry);
+        heartbeat.runTaskTimer(core, 0L, 1L);
+        tasks = new TaskManager(heartbeat, registry);
+        ServerHooks hooks = new ServerHooks(server.getPluginManager(), () -> false,
+                core.getDataFolder().toPath().toAbsolutePath().getParent().resolve("update"));
+        manager = new UpdateManager(core, tasks, hooks, cfg, repo -> switch (repo) {
             case "armor" -> armor;
             case "core" -> coreReleases;
             default -> List.of();
@@ -66,6 +78,7 @@ class UpdateManagerTest {
 
     @AfterEach
     void tearDown() throws IOException {
+        tasks.shutdown();
         github.close();
         for (StagingArea.Staged s : manager.area().list()) {
             manager.area().cancel(s.plugin());
@@ -77,7 +90,6 @@ class UpdateManagerTest {
     private void settle() {
         long deadline = System.currentTimeMillis() + 15_000;
         do {
-            server.getScheduler().waitAsyncTasksFinished();
             server.getScheduler().performOneTick();
             if (manager.busy()) {
                 try {
@@ -88,7 +100,7 @@ class UpdateManagerTest {
                 }
             }
         } while (manager.busy() && System.currentTimeMillis() < deadline);
-        // The reply is scheduled back onto the main thread after the work ends.
+        // The reply is handed back to the main thread at the next heartbeat tick.
         server.getScheduler().performTicks(2);
     }
 
