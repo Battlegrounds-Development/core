@@ -14,7 +14,8 @@ Line numbers are for `main` as of 2026-12-19. "Before #N" means the open PR fixe
 - **`delay(0, …)` can be lost (before #9).** `pollDelayedTasks` takes only the exact current tick (TaskRegistry.java:39-42), and the heartbeat runs early in the tick, so a delay scheduled for an already-polled tick never runs.
 - Duplicate task suffixes are 4 hex chars (TaskManager.java:50), so two duplicates can collide (full UUID after #9).
 - `unregisterAll(owner)` matches by UUID prefix only (TaskRegistry.java:27-30).
-- **Don't reach for `Bukkit.getScheduler()` in Core.** The heartbeat can't run work off the main thread, so use `TaskManager.async(…)` and hand the result back with `runOnMain(…)`. Never call the Bukkit API from inside `async` work.
+- **Existing code is not always the pattern to copy.** Some older classes take the plugin or call `Bukkit.*` directly. Check new code against "How Core code is wired" in architecture.md, not against the file next to it.
+- **Work inside `TaskManager.async(…)` runs off the main thread.** Never call the Bukkit API there; hand results back with `runOnMain(…)`.
 - A task's predicate returns **true to stop**. An exception also removes the task (HeartbeatService.java:38-45).
 - Tasks outlive the plugin that created them across a plugin reload (before #9); `CorePlugin.onDisable` only clears the registry (CorePlugin.java:103-106).
 

@@ -21,14 +21,24 @@ Packages: API in `me.remag501.core.api.*`, implementation in `me.remag501.core.i
 4. Registers every service with the `ServicesManager` at `ServicePriority.Normal`.
 5. Sets `/bgs` executor and tab completer to `CommandManager`; registers `GlobalListener` and `CombatMathListener` (and `UpdateListener` once core#12 merges).
 
-**Listeners inside Core:** every Bukkit listener is its own class (`*Listener`, implementing `Listener`) that only forwards events to a manager. `CorePlugin.onEnable` registers them all with `getServer().getPluginManager().registerEvents(...)`. Managers never implement `Listener` or register themselves. `EventService` (`BGSApi.events()`) is for plugins outside Core, not for Core's own code.
-
-**Scheduling and server access inside Core:**
-- `TaskManager` (the heartbeat) is Core's only scheduler. Nothing except `CorePlugin` starting the heartbeat (`heartbeat.runTaskTimer(this, 0, 1)`) touches the Bukkit scheduler.
-- Managers get `TaskManager` passed into their constructor, as `WeaponManager` and `UpdateManager` do. Use `delay(ticks, …)` for one-off delays, `subscribe(owner, category, delay, interval, …)` with `stopTask(owner, category)` for repeats (`TaskManager.CORE_OWNER` for Core's own tasks), and `async(…)` with `runOnMain(…)` for slow I/O such as HTTP or file downloads (core#12). `async` runs on two `BGSCore-async` daemon threads; `runOnMain` is drained by a heartbeat task each tick; `CorePlugin.onDisable` calls `taskManager.shutdown()`.
-- No static `Bukkit.*` calls in managers. Pass in what they need, built in `CorePlugin` from `getServer()`: a `PluginManager`, or a small record such as the updater's `ServerHooks` (plugin manager, `isStopping`, update folder). This keeps managers testable with MockBukkit.
-
 `onDisable` only clears the task registry; Bukkit unregisters services, listeners and the heartbeat.
+
+## How Core code is wired
+`CorePlugin` is the composition root: the only class that holds the plugin and talks to the server. It builds every manager, registers every listener and starts the heartbeat. Every other class gets what it needs through its constructor. The owner reviews against these rules:
+
+1. **Pass in only what a class uses.** Not the plugin (`JavaPlugin`) and not the whole server. Pass a `Logger`, a version string, a `Path`, a `PluginManager`, a ready-made client, or a small record grouping a few of them. For example, `CommandManager` gets the version string, and `UpdateManager` gets a logger, `TaskManager`, `ServerHooks`, `UpdaterSettings` and a release lookup.
+2. **No static `Bukkit.*` outside `CorePlugin`.** If a class needs something from the server, `CorePlugin` reads it from `getServer()` and passes it in. The task engine (`HeartbeatService`, `TaskManager`) is the only exception.
+3. **Schedule only through `TaskManager`.** Use:
+   - `delay(ticks, …)` for one-off delays;
+   - `subscribe(owner, category, …)` with `stopTask` for repeats (`TaskManager.CORE_OWNER` for Core's own);
+   - `async(…)` with `runOnMain(…)` for slow I/O (added in core#12).
+
+   Nothing else uses the Bukkit scheduler.
+4. **Listeners are their own classes.** Each `*Listener` only forwards events to a manager and is registered in `CorePlugin.onEnable`. Managers never implement `Listener`. `EventService` is for plugins outside Core.
+
+Why: each class shows its real dependencies, can be tested with MockBukkit or plain fakes, and all wiring sits in one place.
+
+Older code predates these rules. For example, `WeaponManager` takes the plugin, and `CorePlugin` registers an anonymous Oraxen listener. Don't copy those patterns. Follow the rules for new or changed code.
 
 ## Services
 | API (`core-api`) | Implementation | What it does |

@@ -11,6 +11,8 @@ export GITHUB_ACTOR=<github-user> GITHUB_TOKEN=$(gh auth token)
 ./gradlew build    # both modules: compile, tests, Checkstyle, plugin.yml validation, jar
 ```
 
+Before adding or changing a class in `core-plugin`, follow "How Core code is wired" in `.claude/knowledge/architecture.md`: pass in only what a class uses, no static `Bukkit.*`, scheduling only through `TaskManager`, listeners registered in `CorePlugin`.
+
 Knowledge files (read the relevant ones before changing code):
 - `.claude/knowledge/architecture.md`: modules, services, threading, lifecycle, how plugins consume core-api, release flow
 - `.claude/knowledge/decisions.md`: settled owner decisions for core
