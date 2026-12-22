@@ -4,8 +4,16 @@ import me.remag501.core.api.task.KeyedTickable;
 import me.remag501.core.api.task.TaskService;
 import org.bukkit.Bukkit;
 
+import java.nio.charset.StandardCharsets;
+import java.util.Queue;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * Service class to bridge external plugins to the BGS Core Heartbeat.
@@ -15,6 +23,15 @@ public class TaskManager implements TaskService {
 
     private final HeartbeatService heartbeat;
     private final TaskRegistry taskRegistry;
+
+    /** Owner of Core's own heartbeat tasks. */
+    public static final UUID CORE_OWNER = UUID.nameUUIDFromBytes("BGSCore".getBytes(StandardCharsets.UTF_8));
+    private static final String MAIN_THREAD_HANDOFF = "main-thread-handoff";
+    private static final Logger LOG = Logger.getLogger("BGSCore");
+
+    /** Work handed back from {@link #async} threads, run by the heartbeat on the main thread. */
+    private final Queue<Runnable> mainThreadQueue = new ConcurrentLinkedQueue<>();
+    private ExecutorService asyncPool; // created on first use
 
     /**
      * Constructor used for Dependency Injection.
@@ -117,6 +134,66 @@ public class TaskManager implements TaskService {
      */
     public void delay(int delayTicks, Runnable logic) {
         taskRegistry.scheduleDelayed(delayTicks, logic);
+    }
+
+    // --- OFF-MAIN-THREAD WORK ---
+
+    /**
+     * Runs {@code work} on one of Core's background threads, for slow I/O such as HTTP calls or
+     * file downloads. Never call the Bukkit API from {@code work}: hand results back with
+     * {@link #runOnMain(Runnable)}.
+     */
+    public void async(Runnable work) {
+        ensureStarted().execute(() -> {
+            try {
+                work.run();
+            } catch (RuntimeException e) {
+                LOG.log(Level.WARNING, "Async task failed", e);
+            }
+        });
+    }
+
+    /** Runs {@code logic} on the main thread at the next heartbeat tick. Safe to call from any thread. */
+    public void runOnMain(Runnable logic) {
+        ensureStarted();
+        mainThreadQueue.add(logic);
+    }
+
+    /** Creates the background threads and the heartbeat task that drains the main-thread queue. */
+    private synchronized ExecutorService ensureStarted() {
+        if (asyncPool == null) {
+            AtomicInteger n = new AtomicInteger();
+            asyncPool = Executors.newFixedThreadPool(2, r -> {
+                Thread t = new Thread(r, "BGSCore-async-" + n.incrementAndGet());
+                t.setDaemon(true);
+                return t;
+            });
+            subscribe(CORE_OWNER, MAIN_THREAD_HANDOFF, 0, 1, ticks -> {
+                drainMainThreadQueue();
+                return false;
+            });
+        }
+        return asyncPool;
+    }
+
+    private void drainMainThreadQueue() {
+        Runnable next;
+        while ((next = mainThreadQueue.poll()) != null) {
+            try {
+                next.run();
+            } catch (RuntimeException e) {
+                LOG.log(Level.WARNING, "Main-thread task failed", e);
+            }
+        }
+    }
+
+    /** Stops the background threads. Called from {@code CorePlugin.onDisable}. */
+    public synchronized void shutdown() {
+        if (asyncPool != null) {
+            asyncPool.shutdownNow();
+            asyncPool = null;
+        }
+        mainThreadQueue.clear();
     }
 
     /**

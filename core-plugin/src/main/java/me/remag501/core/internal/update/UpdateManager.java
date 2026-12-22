@@ -1,17 +1,17 @@
 package me.remag501.core.internal.update;
 
+import me.remag501.core.internal.task.TaskManager;
 import me.remag501.core.internal.update.BgsPluginRegistry.BgsPlugin;
 import me.remag501.core.internal.update.UpdateChecker.PluginStatus;
 import me.remag501.core.internal.update.UpdateChecker.Report;
-import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
+import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.bukkit.scheduler.BukkitTask;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -33,23 +33,33 @@ public final class UpdateManager {
 
     public static final String PERMISSION = "bgs.update";
 
+    private static final String PERIODIC_CHECK = "updater-periodic-check";
+
     private final JavaPlugin core;
+    private final TaskManager tasks;
+    private final PluginManager plugins;
     private final UpdaterConfig config;
     private final BgsPluginRegistry registry;
     private final UpdateChecker checker;
     private final AtomicReference<Report> lastReport = new AtomicReference<>();
     private final AtomicBoolean checking = new AtomicBoolean();
-    private BukkitTask periodic;
 
-    public UpdateManager(JavaPlugin core, UpdaterConfig config) {
-        this(core, config, new GitHubClient("https://api.github.com",
+    /**
+     * @param tasks   Core's task system: every delay, repeat and off-main-thread step goes through it
+     * @param plugins where to read the installed plugins from
+     */
+    public UpdateManager(JavaPlugin core, TaskManager tasks, PluginManager plugins, UpdaterConfig config) {
+        this(core, tasks, plugins, config, new GitHubClient("https://api.github.com",
                 "BGSCore-Updater/" + core.getPluginMeta().getVersion(),
                 core.getDataFolder().toPath().resolve("updater-cache.json"))::releases);
     }
 
     /** {@code lookup} answers "which releases does this repo have"; tests pass a fake. */
-    UpdateManager(JavaPlugin core, UpdaterConfig config, UpdateChecker.ReleaseLookup lookup) {
+    UpdateManager(JavaPlugin core, TaskManager tasks, PluginManager plugins, UpdaterConfig config,
+                  UpdateChecker.ReleaseLookup lookup) {
         this.core = core;
+        this.tasks = tasks;
+        this.plugins = plugins;
         this.config = config;
         this.registry = new BgsPluginRegistry(config.repos());
         this.checker = new UpdateChecker(lookup);
@@ -63,18 +73,19 @@ public final class UpdateManager {
         }
         if (config.checkOnStartup()) {
             // One tick later, so every plugin has finished enabling and reports its real version.
-            Bukkit.getScheduler().runTask(core, () -> checkNow(this::logSummary));
+            tasks.delay(1, () -> checkNow(this::logSummary));
         }
         if (config.checkIntervalHours() > 0) {
-            long ticks = config.checkIntervalHours() * 60L * 60L * 20L;
-            periodic = Bukkit.getScheduler().runTaskTimer(core, () -> checkNow(this::logSummary), ticks, ticks);
+            int ticks = (int) Math.min(Integer.MAX_VALUE, config.checkIntervalHours() * 60L * 60L * 20L);
+            tasks.subscribe(TaskManager.CORE_OWNER, PERIODIC_CHECK, ticks, ticks, elapsed -> {
+                checkNow(this::logSummary);
+                return false;
+            });
         }
     }
 
     public void stop() {
-        if (periodic != null) {
-            periodic.cancel();
-        }
+        tasks.stopTask(TaskManager.CORE_OWNER, PERIODIC_CHECK);
     }
 
     /** Runs a check off the main thread; {@code done} is called on the main thread. */
@@ -83,7 +94,7 @@ public final class UpdateManager {
             return;
         }
         List<BgsPlugin> plugins = installedPlugins(); // plugin list is read on the main thread
-        Bukkit.getScheduler().runTaskAsynchronously(core, () -> {
+        tasks.async(() -> {
             Report report;
             try {
                 report = checker.check(plugins, config);
@@ -93,16 +104,20 @@ public final class UpdateManager {
                 return;
             }
             lastReport.set(report);
+            // Queue the result before clearing the flag, so "not busy" means the result is on its way.
+            tasks.runOnMain(() -> done.accept(report));
             checking.set(false);
-            if (core.isEnabled()) {
-                Bukkit.getScheduler().runTask(core, () -> done.accept(report));
-            }
         });
+    }
+
+    /** True while a check is running. Tests wait for this before reading results. */
+    boolean busy() {
+        return checking.get();
     }
 
     private List<BgsPlugin> installedPlugins() {
         List<BgsPluginRegistry.Installed> installed = new ArrayList<>();
-        for (Plugin p : Bukkit.getPluginManager().getPlugins()) {
+        for (Plugin p : plugins.getPlugins()) {
             var meta = p.getPluginMeta();
             installed.add(new BgsPluginRegistry.Installed(meta.getName(), meta.getVersion(), meta.getWebsite()));
         }
@@ -125,11 +140,11 @@ public final class UpdateManager {
             return;
         }
         // Slightly later, so it isn't buried under join messages from other plugins.
-        Bukkit.getScheduler().runTaskLater(core, () -> {
+        tasks.delay(60, () -> {
             if (player.isOnline()) {
                 player.sendMessage(UpdateMessages.joinNotice(report));
             }
-        }, 60L);
+        });
     }
 
     // ------------------------------------------------------------------ commands
