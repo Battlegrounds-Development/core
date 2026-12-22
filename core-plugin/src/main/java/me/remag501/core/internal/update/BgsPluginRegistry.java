@@ -49,21 +49,9 @@ public final class BgsPluginRegistry {
         DEFAULT_REPOS.forEach((k, v) -> repos.put(k.toLowerCase(Locale.ROOT), v));
     }
 
-    /** Every known plugin name (lower case) to its repo: built-in plus {@code updater.repos}. */
-    public Map<String, String> known() {
-        Map<String, String> out = new LinkedHashMap<>();
-        DEFAULT_REPOS.forEach(out::put);
-        repos.forEach((lower, repo) -> {
-            if (!out.containsValue(repo)) {
-                out.put(lower, repo);
-            }
-        });
-        return out;
-    }
-
     /** The plugin name released from {@code repo}, e.g. {@code adventure -> BGSAdventure}. */
     public Optional<String> nameOf(String repo) {
-        return known().entrySet().stream()
+        return DEFAULT_REPOS.entrySet().stream()
                 .filter(e -> e.getValue().equalsIgnoreCase(repo))
                 .map(Map.Entry::getKey)
                 .findFirst();

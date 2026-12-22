@@ -9,7 +9,7 @@ import org.bukkit.command.TabCompleter;
 
 import java.util.List;
 
-/** {@code /bgs install [plugin] [version|latest|rc]}: add a BGS plugin that isn't installed yet. */
+/** {@code /bgs install [plugin] [version|latest]}: add a BGS plugin that isn't installed yet. */
 public final class InstallCommand implements CommandExecutor, TabCompleter {
 
     private final UpdateManager updates;
@@ -34,6 +34,6 @@ public final class InstallCommand implements CommandExecutor, TabCompleter {
         if (args.length == 1) {
             return UpdateCommandUtil.filter(updates.installable(), args[0]);
         }
-        return args.length == 2 ? UpdateCommandUtil.filter(List.of("latest", "rc"), args[1]) : List.of();
+        return args.length == 2 ? UpdateCommandUtil.filter(List.of("latest"), args[1]) : List.of();
     }
 }

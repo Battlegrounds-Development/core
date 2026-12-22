@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
-/** {@code /bgs update [check | cancel <plugin|all> | <plugin|all> [version|latest|rc]]}. */
+/** {@code /bgs update [check | cancel <plugin|all> | <plugin|all> [version|latest]]}. */
 public final class UpdateCommand implements CommandExecutor, TabCompleter {
 
     private final UpdateManager updates;

@@ -73,7 +73,7 @@ public final class UpdateManager {
         this.server = server;
         this.settings = settings;
         this.config = settings.load();
-        this.registry = new BgsPluginRegistry(config.repos());
+        this.registry = new BgsPluginRegistry();
         this.checker = new UpdateChecker(lookup);
         this.installer = installer;
     }
@@ -89,10 +89,8 @@ public final class UpdateManager {
             logger.info(staged.size() + " update(s) still staged; they apply when the server stops: "
                     + String.join(", ", staged.stream().map(s -> s.plugin() + " " + s.to()).toList()));
         }
-        if (config.checkOnStartup()) {
-            // One tick later, so every plugin has finished enabling and reports its real version.
-            tasks.delay(1, () -> checkNow(this::logSummary));
-        }
+        // One tick later, so every plugin has finished enabling and reports its real version.
+        tasks.delay(1, () -> checkNow(this::logSummary));
         if (config.checkIntervalHours() > 0) {
             int ticks = (int) Math.min(Integer.MAX_VALUE, config.checkIntervalHours() * 60L * 60L * 20L);
             tasks.subscribe(TaskManager.CORE_OWNER, PERIODIC_CHECK, ticks, ticks, elapsed -> {
@@ -175,7 +173,7 @@ public final class UpdateManager {
     /** Called by {@link UpdateListener} when a player joins: tells admins about pending updates. */
     public void notifyOnJoin(Player player) {
         Report report = lastReport.get();
-        if (!config.enabled() || !config.notifyAdminsOnJoin() || report == null || !player.hasPermission(PERMISSION)) {
+        if (!config.enabled() || report == null || !player.hasPermission(PERMISSION)) {
             return;
         }
         List<PluginStatus> todo = UpdateMessageUtil.notStaged(report.actionable(), staged());
@@ -203,7 +201,7 @@ public final class UpdateManager {
         List<BgsPlugin> list = report != null
                 ? report.plugins().stream().map(PluginStatus::plugin).toList()
                 : installedPlugins();
-        return list.stream().map(BgsPlugin::shortName).toList();
+        return list.stream().map(BgsPlugin::repo).toList();
     }
 
     /** Short names of the plugins with a staged update. */
@@ -316,7 +314,7 @@ public final class UpdateManager {
                 }
             }
             if (ok > 0) {
-                out.add(UpdateMessageUtil.restartHint(jobs.size() == 1 ? jobs.get(0).plugin().shortName() : "all"));
+                out.add(UpdateMessageUtil.restartHint(jobs.size() == 1 ? jobs.get(0).plugin().repo() : "all"));
             }
             return out;
         });
@@ -332,14 +330,12 @@ public final class UpdateManager {
         boolean explicit = version != null && !version.equalsIgnoreCase("latest");
         if (!explicit) {
             target = s.target();
-        } else if (version.equalsIgnoreCase("rc")) {
-            target = s.releases().stream().findFirst();
         } else {
             Optional<Version> wanted = Version.parse(version);
             target = wanted.flatMap(v -> s.releases().stream().filter(r -> r.version().equals(v)).findFirst());
             if (target.isEmpty()) {
                 sender.sendMessage(UpdateMessageUtil.error("No release " + version + " of " + s.plugin().name()
-                        + ". See /bgs versions " + s.plugin().shortName()));
+                        + ". See /bgs versions " + s.plugin().repo()));
                 return Optional.empty();
             }
         }
@@ -369,7 +365,7 @@ public final class UpdateManager {
         }
         if (s.pin() != null && Version.parse(s.pin()).map(p -> !p.equals(r.version())).orElse(true)) {
             sender.sendMessage(UpdateMessageUtil.warn(s.plugin().name() + " is pinned to " + s.pin()
-                    + "; /bgs pin " + s.plugin().shortName() + " " + r.version() + " to keep this version."));
+                    + "; /bgs pin " + s.plugin().repo() + " " + r.version() + " to keep this version."));
         }
         return Optional.of(new Job(s.plugin(), r));
     }
@@ -407,17 +403,17 @@ public final class UpdateManager {
         Optional<Version> parsed = Version.parse(v);
         if (parsed.isEmpty()) {
             sender.sendMessage(UpdateMessageUtil.error("'" + v + "' isn't a version. Example: /bgs pin "
-                    + s.plugin().shortName() + " 1.3.0"));
+                    + s.plugin().repo() + " 1.3.0"));
             return;
         }
         savePin(s.plugin(), parsed.get().toString());
         sender.sendMessage(UpdateMessageUtil.info("Pinned " + s.plugin().name() + " to " + parsed.get()
-                + ". It won't be reported as outdated until /bgs unpin " + s.plugin().shortName() + "."));
+                + ". It won't be reported as outdated until /bgs unpin " + s.plugin().repo() + "."));
         boolean released = s.releases().stream().anyMatch(r -> r.version().equals(parsed.get()));
         boolean installed = s.plugin().installed().map(parsed.get()::equals).orElse(false);
         if (!installed && released) {
             sender.sendMessage(UpdateMessageUtil.info(parsed.get() + " isn't installed yet: /bgs update "
-                    + s.plugin().shortName() + " " + parsed.get()));
+                    + s.plugin().repo() + " " + parsed.get()));
         } else if (!installed) {
             sender.sendMessage(UpdateMessageUtil.warn(parsed.get() + " isn't a release on GitHub."));
         }
@@ -426,7 +422,7 @@ public final class UpdateManager {
 
     /** Writes a pin to config.yml (null removes it) and reloads the updater settings. */
     private void savePin(BgsPlugin plugin, String version) {
-        config = settings.savePin(plugin.repo(), plugin.name(), version);
+        config = settings.savePin(plugin.repo(), version);
     }
 
     /** Runs slow work (downloads, file copies) off the main thread, one job at a time. */
@@ -471,7 +467,7 @@ public final class UpdateManager {
         java.util.Set<String> installed = new java.util.HashSet<>();
         installedPlugins().forEach(p -> installed.add(p.repo().toLowerCase(Locale.ROOT)));
         java.util.TreeMap<String, String> out = new java.util.TreeMap<>();
-        registry.known().forEach((name, repo) -> {
+        BgsPluginRegistry.DEFAULT_REPOS.forEach((name, repo) -> {
             if (!installed.contains(repo.toLowerCase(Locale.ROOT))) {
                 out.put(repo, name);
             }
@@ -479,7 +475,7 @@ public final class UpdateManager {
         return new ArrayList<>(out.keySet());
     }
 
-    /** {@code /bgs install <plugin> [version|latest|rc]}: stages a BGS plugin that isn't installed yet. */
+    /** {@code /bgs install <plugin> [version|latest]}: stages a BGS plugin that isn't installed yet. */
     public void installNew(CommandSender sender, String query, String version) {
         List<String> available = installable();
         String repo = available.stream().filter(r -> r.equalsIgnoreCase(query) || registry.nameOf(r)
@@ -535,8 +531,6 @@ public final class UpdateManager {
         if (version == null || version.equalsIgnoreCase("latest")) {
             boolean rc = cfg.channelFor(probe) == UpdaterConfig.Channel.RC;
             pick = usable.stream().filter(r -> rc || r.version().isFinalRelease()).findFirst();
-        } else if (version.equalsIgnoreCase("rc")) {
-            pick = usable.stream().findFirst();
         } else {
             Optional<Version> wanted = Version.parse(version);
             pick = usable.stream().filter(r -> wanted.map(r.version()::equals).orElse(false)).findFirst();
@@ -552,7 +546,7 @@ public final class UpdateManager {
 
     private String shortNameOf(String pluginName) {
         return installedPlugins().stream().filter(p -> p.name().equalsIgnoreCase(pluginName))
-                .map(BgsPlugin::shortName).findFirst()
+                .map(BgsPlugin::repo).findFirst()
                 .orElse(BgsPluginRegistry.DEFAULT_REPOS.getOrDefault(pluginName, pluginName));
     }
 

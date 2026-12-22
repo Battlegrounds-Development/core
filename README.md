@@ -34,14 +34,14 @@ Shared services (events, tasks, commands, abilities, combat stats, namespaces, O
 | Command | Description |
 |---|---|
 | `/bgs <subcommand>` | Main command for the BGS suite; plugins register their own subcommands |
-| `/bgs update` (or `/bgs status`) | Status of every installed BGS plugin against its GitHub releases |
+| `/bgs update` | Status of every installed BGS plugin against its GitHub releases |
 | `/bgs update check` | Ask GitHub again now |
 | `/bgs versions <plugin> [page]` | Every release of a plugin, with the installed, pinned and staged ones marked |
-| `/bgs update <plugin\|all> [version\|latest\|rc]` | Download, verify and stage an update; it is applied when the server stops |
+| `/bgs update <plugin\|all> [version\|latest]` | Download, verify and stage an update; it is applied when the server stops |
 | `/bgs update cancel <plugin\|all>` | Un-stage before the restart |
 | `/bgs pin <plugin> [version]` / `/bgs unpin <plugin>` | Hold a plugin on a version (default: the installed one) |
 | `/bgs rollback <plugin>` | Stage the jar the last update replaced (works offline) |
-| `/bgs install [plugin] [version\|latest\|rc]` | Add a BGS plugin that isn't on the server yet (no plugin: list what can be installed) |
+| `/bgs install [plugin] [version\|latest]` | Add a BGS plugin that isn't on the server yet (no plugin: list what can be installed) |
 
 Viewing needs `bgs.update`; installing, cancelling, pinning and rolling back need `bgs.update.install`. Both default to op. Admins with `bgs.update` are told about updates when they join.
 
@@ -65,9 +65,9 @@ Settings are under `updater:` in `plugins/BGSCore/config.yml`:
 - **`channels`**: set a plugin to `rc` to also be offered release candidates (`vX.Y.Z-rc.N`).
 - **`pins`**: written by `/bgs pin`, or by hand, e.g. `bunker: 1.2.0`.
 - **`keep-backups`**: how many replaced jars to keep per plugin (default 3).
-- **`enabled`, `check-interval-hours` and `notify-admins-on-join`**: turn the checks and notices on or off.
+- **`enabled` and `check-interval-hours`**: turn the updater off, or change how often it re-checks (0 = startup only).
 
-See [versioning](https://github.com/Battlegrounds-Development/build-logic/blob/main/docs/versioning.md) for what major versions mean. GitHub is asked at most once per plugin per check, and unchanged answers are cached in `plugins/BGSCore/updater-cache.json`, so the 60-requests-per-hour limit for anonymous clients is never close.
+See [versioning](https://github.com/Battlegrounds-Development/build-logic/blob/main/docs/versioning.md) for what major versions mean. GitHub is asked once per plugin per check; answers that haven't changed since the last check don't count against GitHub's 60-requests-per-hour limit for anonymous clients.
 
 ## For plugin developers
 
