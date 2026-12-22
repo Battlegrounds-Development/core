@@ -18,7 +18,7 @@ permissions:
     description: See BGS plugin update status and get update notices on join.
     default: op
   bgs.update.install:
-    description: Install, cancel, pin, unpin and roll back BGS plugin updates.
+    description: Install, cancel, pin and unpin BGS plugin updates.
     default: op
     children:
       bgs.update: true

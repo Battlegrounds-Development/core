@@ -190,14 +190,9 @@ public final class UpdateMessageUtil {
 
     /** Reply after a jar was downloaded, verified and staged. */
     public static Component staged(Staged s) {
-        String verb = switch (s.kind()) {
-            case "rollback" -> "Rollback to ";
-            case "install" -> "Install of ";
-            default -> "";
-        };
+        String verb = s.kind().equals("install") ? "Install of " : "";
         return PREFIX.append(Component.text("✔ " + verb + s.plugin() + " " + s.to() + " staged", NamedTextColor.GREEN))
-                .append(Component.text(s.sha256().isEmpty() ? " (from backup)"
-                        : " (sha256 verified)", NamedTextColor.GRAY));
+                .append(Component.text(" (sha256 verified)", NamedTextColor.GRAY));
     }
 
     public static Component restartHint(String which) {

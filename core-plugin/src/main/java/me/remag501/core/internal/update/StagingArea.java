@@ -33,14 +33,13 @@ import java.util.regex.Pattern;
  */
 public final class StagingArea {
 
-    /** What is staged for one plugin. {@code kind} is update, rollback or install. */
+    /** What is staged for one plugin. {@code kind} is update or install. */
     public record Staged(String plugin, String repo, String from, String to, String fileName, String sha256,
                   String kind, String stagedBy, String stagedAt) {
     }
 
     static final String CORE = "BGSCore";
     private static final Pattern SAFE_NAME = Pattern.compile("^[A-Za-z0-9_.+-]{1,128}$");
-    private static final Pattern BACKUP_STAMP = Pattern.compile("^\\d{8}-\\d{6}-");
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
@@ -134,11 +133,6 @@ public final class StagingArea {
         return out;
     }
 
-    /** A backup's original file name, without the timestamp added when names collide. */
-    static String originalName(Path backup) {
-        return BACKUP_STAMP.matcher(backup.getFileName().toString()).replaceFirst("");
-    }
-
     private static FileTime modified(Path p) {
         try {
             return Files.getLastModifiedTime(p);
@@ -220,7 +214,7 @@ public final class StagingArea {
             }
             Files.move(jar, target, StandardCopyOption.REPLACE_EXISTING);
             cancel(s.plugin());
-            return (s.kind().equals("install") ? "Installed " : s.kind().equals("rollback") ? "Rolled back " : "Updated ")
+            return (s.kind().equals("install") ? "Installed " : "Updated ")
                     + what + " (" + target.getFileName() + ")";
         } catch (IOException e) {
             return "Couldn't apply " + what + ": " + e.getMessage() + ". It stays staged for the next stop.";
