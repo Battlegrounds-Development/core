@@ -30,6 +30,12 @@ import me.remag501.core.internal.update.ServerHooks;
 import me.remag501.core.internal.update.StagingArea;
 import me.remag501.core.internal.update.UpdateListener;
 import me.remag501.core.internal.update.UpdateManager;
+import me.remag501.core.internal.update.command.PinCommand;
+import me.remag501.core.internal.update.command.RollbackCommand;
+import me.remag501.core.internal.update.command.StatusCommand;
+import me.remag501.core.internal.update.command.UnpinCommand;
+import me.remag501.core.internal.update.command.UpdateCommand;
+import me.remag501.core.internal.update.command.VersionsCommand;
 import me.remag501.core.internal.update.UpdaterSettings;
 import me.remag501.core.internal.weapon.WeaponManager;
 import org.bukkit.Bukkit;
@@ -118,13 +124,12 @@ public class CorePlugin extends JavaPlugin {
                 dataFolder.toAbsolutePath().getParent(), getServer().getUpdateFolderFile().toPath());
         updateManager = new UpdateManager(getLogger(), taskManager, serverHooks,
                 new UpdaterSettings(this::getConfig, this::saveConfig), github::releases, installer);
-        UpdateManager.UpdateCommand updateCommand = updateManager.new UpdateCommand();
-        commandManager.registerSubcommand("update", updateCommand, UpdateManager.PERMISSION);
-        commandManager.registerSubcommand("status", updateManager.new StatusCommand(), UpdateManager.PERMISSION);
-        commandManager.registerSubcommand("versions", updateManager.new VersionsCommand(), UpdateManager.PERMISSION);
-        commandManager.registerSubcommand("pin", updateManager.new PinCommand(), UpdateManager.INSTALL_PERMISSION);
-        commandManager.registerSubcommand("unpin", updateManager.new UnpinCommand(), UpdateManager.INSTALL_PERMISSION);
-        commandManager.registerSubcommand("rollback", updateManager.new RollbackCommand(), UpdateManager.INSTALL_PERMISSION);
+        commandManager.registerSubcommand("update", new UpdateCommand(updateManager), UpdateManager.PERMISSION);
+        commandManager.registerSubcommand("status", new StatusCommand(updateManager), UpdateManager.PERMISSION);
+        commandManager.registerSubcommand("versions", new VersionsCommand(updateManager), UpdateManager.PERMISSION);
+        commandManager.registerSubcommand("pin", new PinCommand(updateManager), UpdateManager.INSTALL_PERMISSION);
+        commandManager.registerSubcommand("unpin", new UnpinCommand(updateManager), UpdateManager.INSTALL_PERMISSION);
+        commandManager.registerSubcommand("rollback", new RollbackCommand(updateManager), UpdateManager.INSTALL_PERMISSION);
         updateManager.start();
 
         getServer().getPluginManager().registerEvents(new GlobalListener(eventRegistry), this);

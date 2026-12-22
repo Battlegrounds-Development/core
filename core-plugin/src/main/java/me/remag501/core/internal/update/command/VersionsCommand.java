@@ -8,6 +8,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 
 import java.util.List;
+import java.util.Locale;
 
 /** {@code /bgs versions <plugin> [page]}: every release of a plugin. */
 public final class VersionsCommand implements CommandExecutor, TabCompleter {
@@ -34,9 +35,9 @@ public final class VersionsCommand implements CommandExecutor, TabCompleter {
             }
         }
         int p = page;
-        UpdateCommandUtil.withReport(updates, sender, report ->
-                UpdateCommandUtil.findChecked(updates, sender, report, args[0])
-                        .ifPresent(s -> UpdateMessageUtil.versions(s, p).forEach(sender::sendMessage)));
+        UpdateCommandUtil.withPlugin(updates, sender, args[0], s -> UpdateMessageUtil
+                .versions(s, updates.staged().get(s.plugin().name().toLowerCase(Locale.ROOT)), p)
+                .forEach(sender::sendMessage));
         return true;
     }
 

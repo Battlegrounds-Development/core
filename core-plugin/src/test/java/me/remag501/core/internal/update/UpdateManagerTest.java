@@ -4,6 +4,12 @@ import me.remag501.core.internal.ability.AbilityManager;
 import me.remag501.core.internal.task.HeartbeatService;
 import me.remag501.core.internal.task.TaskManager;
 import me.remag501.core.internal.task.TaskRegistry;
+import me.remag501.core.internal.update.command.PinCommand;
+import me.remag501.core.internal.update.command.RollbackCommand;
+import me.remag501.core.internal.update.command.StatusCommand;
+import me.remag501.core.internal.update.command.UnpinCommand;
+import me.remag501.core.internal.update.command.UpdateCommand;
+import me.remag501.core.internal.update.command.VersionsCommand;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.command.Command;
@@ -164,7 +170,7 @@ class UpdateManagerTest {
         assertTrue(has(adminMsgs, "1 plugin update available", "BGSArmor 1.3.1", "[Update all]"), adminMsgs.toString());
         assertTrue(drain(player).stream().noneMatch(m -> m.contains("update available")));
 
-        run(admin, manager.new UpdateCommand(), "armor");
+        run(admin, new UpdateCommand(manager), "armor");
         server.getPluginManager().callEvent(new PlayerJoinEvent(admin, Component.empty()));
         server.getScheduler().performTicks(80);
         assertTrue(drain(admin).stream().noneMatch(m -> m.contains("update available")),
@@ -175,9 +181,9 @@ class UpdateManagerTest {
     void updateStagesThenCancel() {
         runCheck();
         PlayerMock admin = op();
-        var update = manager.new UpdateCommand();
+        var update = new UpdateCommand(manager);
 
-        List<String> status = run(admin, manager.new StatusCommand());
+        List<String> status = run(admin, new StatusCommand(manager));
         assertTrue(has(status, "BGSArmor 1.3.0", "1.3.1 available", "[Update]"), status.toString());
         assertTrue(has(status, "BGSCore 1.0.0", "up to date"));
 
@@ -186,8 +192,8 @@ class UpdateManagerTest {
         assertTrue(has(staged, "Restart the server to apply"));
         assertEquals("1.3.1", manager.area().get("BGSArmor").orElseThrow().to());
 
-        assertTrue(has(run(admin, manager.new StatusCommand()), "1.3.1 staged"));
-        assertTrue(has(run(admin, manager.new VersionsCommand(), "armor"), "1.3.1", "staged"));
+        assertTrue(has(run(admin, new StatusCommand(manager)), "1.3.1 staged"));
+        assertTrue(has(run(admin, new VersionsCommand(manager), "armor"), "1.3.1", "staged"));
         assertTrue(has(run(admin, update, "armor"), "already staged"));
         assertTrue(has(run(admin, update, "all"), "Nothing new to stage"));
 
@@ -200,7 +206,7 @@ class UpdateManagerTest {
     void explicitVersionsRcAndDowngrades() {
         runCheck();
         PlayerMock admin = op();
-        var update = manager.new UpdateCommand();
+        var update = new UpdateCommand(manager);
 
         assertTrue(has(run(admin, update, "armor", "rc"), "BGSArmor 1.4.0-rc.1 staged"));
         List<String> down = run(admin, update, "armor", "1.2.0");
@@ -212,7 +218,7 @@ class UpdateManagerTest {
         assertTrue(has(run(admin, update, "armor", "1.3.0"), "already installed"));
         assertTrue(has(run(admin, update, "core"), "already up to date"));
         assertTrue(has(run(admin, update, "nope"), "Unknown BGS plugin"));
-        assertTrue(has(run(admin, manager.new RollbackCommand(), "armor"), "no backups"));
+        assertTrue(has(run(admin, new RollbackCommand(manager), "armor"), "no backups"));
     }
 
     @Test
@@ -222,7 +228,7 @@ class UpdateManagerTest {
         viewer.setOp(false);
         viewer.addAttachment(core, UpdateManager.PERMISSION, true);
         drain(viewer);
-        var update = manager.new UpdateCommand();
+        var update = new UpdateCommand(manager);
 
         assertTrue(has(run(viewer, update), "BGSArmor"), "viewing is allowed");
         assertTrue(has(run(viewer, update, "armor"), "You need bgs.update.install"));
@@ -235,25 +241,25 @@ class UpdateManagerTest {
         runCheck();
         PlayerMock admin = op();
 
-        assertTrue(has(run(admin, manager.new PinCommand(), "armor"), "Pinned BGSArmor to 1.3.0"));
+        assertTrue(has(run(admin, new PinCommand(manager), "armor"), "Pinned BGSArmor to 1.3.0"));
         assertEquals("1.3.0", core.getConfig().getString("updater.pins.armor"));
         settle();
         assertTrue(manager.lastReport().orElseThrow().actionable().isEmpty(), "pinned on the installed version");
-        assertTrue(has(run(admin, manager.new StatusCommand()), "pinned to 1.3.0"));
+        assertTrue(has(run(admin, new StatusCommand(manager)), "pinned to 1.3.0"));
 
-        assertTrue(has(run(admin, manager.new PinCommand(), "armor", "1.2.0"), "isn't installed yet"));
-        assertTrue(has(run(admin, manager.new UpdateCommand(), "all"), "BGSArmor 1.2.0 staged"),
+        assertTrue(has(run(admin, new PinCommand(manager), "armor", "1.2.0"), "isn't installed yet"));
+        assertTrue(has(run(admin, new UpdateCommand(manager), "all"), "BGSArmor 1.2.0 staged"),
                 "update all moves to the pinned version");
 
-        assertTrue(has(run(admin, manager.new UnpinCommand(), "armor"), "Unpinned BGSArmor"));
+        assertTrue(has(run(admin, new UnpinCommand(manager), "armor"), "Unpinned BGSArmor"));
         assertNull(core.getConfig().getString("updater.pins.armor"));
-        assertTrue(has(run(admin, manager.new UnpinCommand(), "armor"), "isn't pinned"));
+        assertTrue(has(run(admin, new UnpinCommand(manager), "armor"), "isn't pinned"));
     }
 
     @Test
     void consoleSummaryNamesEachUpdate() {
         runCheck();
-        List<String> lines = UpdateMessages.consoleSummary(manager.lastReport().orElseThrow(), Map.of());
+        List<String> lines = UpdateMessageUtil.consoleSummary(manager.lastReport().orElseThrow(), Map.of());
         assertTrue(lines.get(0).startsWith("Updates available (1 of 2 plugins)"), lines.toString());
         assertTrue(lines.get(1).contains("BGSArmor") && lines.get(1).contains("1.3.0 -> 1.3.1"));
     }

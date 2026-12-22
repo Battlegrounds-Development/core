@@ -19,17 +19,17 @@ import java.util.Locale;
 import java.util.Map;
 
 /** Every text the updater shows: console lines and in-game components. */
-final class UpdateMessages {
+public final class UpdateMessageUtil {
 
-    static final Component PREFIX = Component.text("[BGS] ", NamedTextColor.GOLD);
+    public static final Component PREFIX = Component.text("[BGS] ", NamedTextColor.GOLD);
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("yyyy-MM-dd").withZone(ZoneOffset.UTC);
     private static final int PAGE_SIZE = 8;
 
-    private UpdateMessages() {
+    private UpdateMessageUtil() {
     }
 
     /** Lines for the server log after a check. Empty when there's nothing to say. */
-    static List<String> consoleSummary(Report report, Map<String, Staged> staged) {
+    public static List<String> consoleSummary(Report report, Map<String, Staged> staged) {
         List<String> lines = new ArrayList<>();
         List<PluginStatus> todo = notStaged(report.actionable(), staged);
         if (!todo.isEmpty()) {
@@ -58,14 +58,14 @@ final class UpdateMessages {
 
     /** Short message for an admin who just joined. */
     /** Updates that aren't already staged at the version they'd move to. */
-    static List<PluginStatus> notStaged(List<PluginStatus> statuses, Map<String, Staged> staged) {
+    public static List<PluginStatus> notStaged(List<PluginStatus> statuses, Map<String, Staged> staged) {
         return statuses.stream().filter(s -> {
             Staged st = staged.get(s.plugin().name().toLowerCase(Locale.ROOT));
             return st == null || s.target().map(r -> !r.version().toString().equals(st.to())).orElse(true);
         }).toList();
     }
 
-    static Component joinNotice(List<PluginStatus> todo, boolean canInstall) {
+    public static Component joinNotice(List<PluginStatus> todo, boolean canInstall) {
         Component msg = PREFIX.append(Component.text(
                 todo.size() == 1 ? "1 plugin update available: " : todo.size() + " plugin updates available: ",
                 NamedTextColor.YELLOW));
@@ -87,7 +87,7 @@ final class UpdateMessages {
     }
 
     /** The {@code /bgs update} status table. */
-    static List<Component> statusTable(Report report, Map<String, Staged> staged, boolean checking) {
+    public static List<Component> statusTable(Report report, Map<String, Staged> staged, boolean checking) {
         List<Component> out = new ArrayList<>();
         out.add(PREFIX.append(Component.text("Plugin status", NamedTextColor.YELLOW))
                 .append(Component.text("  (checked " + ago(report.checkedAt()) + ") ", NamedTextColor.GRAY))
@@ -142,11 +142,11 @@ final class UpdateMessages {
                     .append(link("[Release]", s.target().get().pageUrl(), "Open the release notes on GitHub"));
         }
         return line.append(Component.text(" "))
-                .append(button("[Versions]", "/bgs versions " + s.plugin().repo(), "List every release"));
+                .append(button("[Versions]", "/bgs versions " + s.plugin().shortName(), "List every release"));
     }
 
     /** The {@code /bgs versions <plugin>} list. */
-    static List<Component> versions(PluginStatus s, Staged staged, int page) {
+    public static List<Component> versions(PluginStatus s, Staged staged, int page) {
         List<Component> out = new ArrayList<>();
         List<ReleaseInfo> all = s.releases();
         int pages = Math.max(1, (all.size() + PAGE_SIZE - 1) / PAGE_SIZE);
@@ -183,13 +183,13 @@ final class UpdateMessages {
             out.add(line.append(Component.text("  ")).append(link("[Page]", r.pageUrl(), "Open on GitHub")));
         }
         if (p < pages) {
-            out.add(button(" [Next page]", "/bgs versions " + s.plugin().repo() + " " + (p + 1), "Older releases"));
+            out.add(button(" [Next page]", "/bgs versions " + s.plugin().shortName() + " " + (p + 1), "Older releases"));
         }
         return out;
     }
 
     /** Reply after a jar was downloaded, verified and staged. */
-    static Component staged(Staged s) {
+    public static Component staged(Staged s) {
         String verb = switch (s.kind()) {
             case "rollback" -> "Rollback to ";
             case "install" -> "Install of ";
@@ -200,20 +200,20 @@ final class UpdateMessages {
                         : " (sha256 verified)", NamedTextColor.GRAY));
     }
 
-    static Component restartHint(String which) {
+    public static Component restartHint(String which) {
         return PREFIX.append(Component.text("Restart the server to apply. ", NamedTextColor.YELLOW))
                 .append(button("[Undo]", "/bgs update cancel " + which, "Un-stage before the restart"));
     }
 
-    static Component warn(String text) {
+    public static Component warn(String text) {
         return PREFIX.append(Component.text("⚠ " + text, NamedTextColor.GOLD));
     }
 
-    static Component info(String text) {
+    public static Component info(String text) {
         return PREFIX.append(Component.text(text, NamedTextColor.YELLOW));
     }
 
-    static Component error(String text) {
+    public static Component error(String text) {
         return PREFIX.append(Component.text(text, NamedTextColor.RED));
     }
 

@@ -34,7 +34,7 @@ import java.util.regex.Pattern;
 public final class StagingArea {
 
     /** What is staged for one plugin. {@code kind} is update, rollback or install. */
-    record Staged(String plugin, String repo, String from, String to, String fileName, String sha256,
+    public record Staged(String plugin, String repo, String from, String to, String fileName, String sha256,
                   String kind, String stagedBy, String stagedAt) {
     }
 
