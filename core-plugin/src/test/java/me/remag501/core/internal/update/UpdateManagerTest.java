@@ -4,6 +4,7 @@ import me.remag501.core.internal.ability.AbilityManager;
 import me.remag501.core.internal.task.HeartbeatService;
 import me.remag501.core.internal.task.TaskManager;
 import me.remag501.core.internal.task.TaskRegistry;
+import me.remag501.core.internal.update.command.InstallCommand;
 import me.remag501.core.internal.update.command.PinCommand;
 import me.remag501.core.internal.update.command.RollbackCommand;
 import me.remag501.core.internal.update.command.StatusCommand;
@@ -273,7 +274,7 @@ class UpdateManagerTest {
     void installAddsAMissingBgsPlugin() {
         runCheck();
         PlayerMock admin = op();
-        var install = manager.new InstallCommand();
+        var install = new InstallCommand(manager);
 
         List<String> list = run(admin, install);
         assertTrue(has(list, "Not installed:", "[perks]", "[bunker]"), list.toString());
@@ -282,7 +283,7 @@ class UpdateManagerTest {
         List<String> staged = run(admin, install, "perks");
         assertTrue(has(staged, "Install of BGSPerks 1.3.0 staged"), staged.toString());
         assertEquals("install", manager.area().get("BGSPerks").orElseThrow().kind());
-        List<String> status = run(admin, manager.new StatusCommand());
+        List<String> status = run(admin, new StatusCommand(manager));
         assertTrue(has(status, "BGSPerks not installed", "1.3.0 staged (install"), status.toString());
 
         assertTrue(has(run(admin, install, "armor"), "already installed"));
@@ -294,7 +295,7 @@ class UpdateManagerTest {
     void explainsWhenANewerCoreIsNeeded() {
         runCheck();
         PlayerMock admin = op();
-        List<String> out = run(admin, manager.new InstallCommand(), "perks", "rc");
+        List<String> out = run(admin, new InstallCommand(manager), "perks", "rc");
         assertTrue(has(out, "BGSPerks 1.4.0-rc.1 needs BGSCore 1.2.0 or newer; this server has 1.0.0", "[Update BGSCore]"),
                 out.toString());
         assertTrue(manager.area().list().isEmpty());
