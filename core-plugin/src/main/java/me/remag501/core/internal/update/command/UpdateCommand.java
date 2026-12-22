@@ -95,7 +95,7 @@ public final class UpdateCommand implements CommandExecutor, TabCompleter {
             target = wanted.flatMap(v -> s.releases().stream().filter(r -> r.version().equals(v)).findFirst());
             if (target.isEmpty()) {
                 sender.sendMessage(UpdateMessageUtil.error("No release " + version + " of " + s.plugin().name()
-                        + ". See /bgs versions " + s.plugin().shortName()));
+                        + ". See /bgs versions " + s.plugin().repo()));
                 return;
             }
         }

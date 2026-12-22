@@ -39,13 +39,8 @@ public final class BgsPluginRegistry {
     public record Installed(String name, String version, String website) {
     }
 
-    /** An installed BGS plugin. {@code version} is empty if its version string isn't a BGS version. */
+    /** An installed BGS plugin; commands name it by {@code repo} (e.g. {@code adventure}). {@code installed} is empty if its version string isn't a BGS version. */
     public record BgsPlugin(String name, String repo, String installedText, Optional<Version> installed) {
-
-        /** The short name used in commands: the repo name, e.g. {@code adventure}. */
-        public String shortName() {
-            return repo;
-        }
     }
 
     private final Map<String, String> repos = new LinkedHashMap<>();

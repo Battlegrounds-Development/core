@@ -101,11 +101,6 @@ public final class UpdateManager {
         });
     }
 
-    /** True while a check is running. Tests wait for this before reading results. */
-    boolean busy() {
-        return checking.get();
-    }
-
     private List<BgsPlugin> installedPlugins() {
         List<BgsPluginRegistry.Installed> installed = new ArrayList<>();
         for (Plugin p : plugins.getPlugins()) {
@@ -139,7 +134,7 @@ public final class UpdateManager {
         });
     }
 
-    /** True while a check is running. */
+    /** True while a check is running. Tests wait for this before reading results. */
     public boolean isChecking() {
         return checking.get();
     }
@@ -150,7 +145,7 @@ public final class UpdateManager {
         List<BgsPlugin> list = report != null
                 ? report.plugins().stream().map(PluginStatus::plugin).toList()
                 : installedPlugins();
-        return list.stream().map(BgsPlugin::shortName).toList();
+        return list.stream().map(BgsPlugin::repo).toList();
     }
 
     /** For tests and {@code /bgs}: the latest report, if a check has finished. */
