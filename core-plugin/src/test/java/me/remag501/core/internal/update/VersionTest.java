@@ -60,4 +60,11 @@ class VersionTest {
         assertEquals(v("1.3.0"), v("v1.3.0"));
         assertFalse(v("1.3.0").isNewerThan(v("v1.3.0")));
     }
+
+    @Test
+    void equalVersionsHaveEqualHashCodes() {
+        assertEquals(v("1.3.0-dirty-SNAPSHOT"), v("1.3.0-SNAPSHOT"));
+        assertEquals(v("1.3.0-dirty-SNAPSHOT").hashCode(), v("1.3.0-SNAPSHOT").hashCode());
+        assertEquals(v("1.4.0-rc1").hashCode(), v("v1.4.0-rc.1").hashCode());
+    }
 }
