@@ -105,9 +105,7 @@ public class CorePlugin extends JavaPlugin {
         getCommand("bgs").setTabCompleter(commandManager);
 
         // 4. Updater: checks GitHub for newer BGS plugin releases and tells admins (never installs on its own)
-        GitHubClient github = new GitHubClient(GitHubClient.API,
-                "BGSCore-Updater/" + getPluginMeta().getVersion(),
-                getDataFolder().toPath().resolve("updater-cache.json"));
+        GitHubClient github = new GitHubClient(GitHubClient.API, "BGSCore-Updater/" + getPluginMeta().getVersion());
         updateManager = new UpdateManager(getLogger(), taskManager, getServer().getPluginManager(),
                 UpdaterConfig.from(getConfig().getConfigurationSection("updater")), github::releases);
         commandManager.registerSubcommand("update", new UpdateCommand(updateManager), UpdateManager.PERMISSION);
